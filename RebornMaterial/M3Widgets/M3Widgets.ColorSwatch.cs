@@ -4,6 +4,15 @@ namespace RebornMaterial;
 
 public static partial class M3Widgets
 {
+	private static uint _hexEditId;
+	private static string _hexEditText = string.Empty;
+
+	private static void ResetColorSwatch()
+	{
+		_hexEditId = 0;
+		_hexEditText = string.Empty;
+	}
+
 	public static float ColorSwatchSize => 28f * M3.Scale;
 
 	public static bool ColorSwatch(string id, ref Vector4 color, Vector4? defaultColor = null, bool alpha = true, bool enabled = true, string? tooltip = null)
@@ -13,9 +22,10 @@ public static partial class M3Widgets
 		var diameter = ColorSwatchSize;
 		var radius = diameter * 0.5f;
 
-		var clicked = ImGui.InvisibleButton(id, Vector2.One * diameter) && enabled;
-		var mouseOver = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
-		var hovered = enabled && mouseOver;
+		using var idScope = ImRaii.PushId(id);
+		var clicked = DisabledButton("##swatch", Vector2.One * diameter, enabled);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+		var hovered = IsHovered(enabled);
 		var min = ImGui.GetItemRectMin();
 		var center = min + (Vector2.One * radius);
 		var drawList = ImGui.GetWindowDrawList();
@@ -45,25 +55,39 @@ public static partial class M3Widgets
 
 		if (clicked)
 		{
-			ImGui.OpenPopup($"{id}_picker");
+			ImGui.OpenPopup("##picker");
 		}
 
 		var changed = false;
-		using var popup = ImRaii.Popup($"{id}_picker");
+		using var popup = ImRaii.Popup("##picker");
 		if (!popup)
 		{
 			return false;
 		}
 
+		M3.CaptureEscape();
+
 		var flags = alpha ? ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf : ImGuiColorEditFlags.NoAlpha;
-		changed = ImGui.ColorPicker4($"##{id}_picker_picker", ref color, flags);
+		changed = ImGui.ColorPicker4("##color", ref color, flags);
 
-		var hex = M3ColorMath.ToHex(color, alpha);
+		var hexKey = ImGui.GetID("##hex");
+		var hexActive = ImGuiP.GetActiveID() == hexKey;
+		if (!hexActive || _hexEditId != hexKey)
+		{
+			_hexEditText = M3ColorMath.ToHex(color, alpha);
+		}
+
+		var hex = _hexEditId == hexKey ? _hexEditText : M3ColorMath.ToHex(color, alpha);
 		ImGui.SetNextItemWidth(120f * scale);
-		var typed = ImGui.InputText($"##{id}_picker_hex", ref hex, 10);
-		var committed = ImGui.IsItemDeactivatedAfterEdit();
+		var typed = ImGui.InputText("##hex", ref hex, 16);
+		if (typed || ImGui.IsItemActive())
+		{
+			_hexEditId = hexKey;
+			_hexEditText = hex;
+		}
 
-		if (typed && M3ColorMath.TryParseHex(hex, out var parsed, out var digits) && (digits >= 6 || committed))
+		var committed = ImGui.IsItemDeactivatedAfterEdit();
+		if ((typed || committed) && M3ColorMath.TryParseHex(hex, out var parsed, out var digits) && (digits >= 6 || committed))
 		{
 			var next = alpha && digits is 4 or 8 ? parsed : parsed with { W = color.W };
 			if (next != color)
@@ -73,12 +97,18 @@ public static partial class M3Widgets
 			}
 		}
 
+		if (ImGui.IsItemDeactivated() && _hexEditId == hexKey)
+		{
+			_hexEditId = 0;
+			_hexEditText = string.Empty;
+		}
+
 		if (defaultColor is { } fallback)
 		{
 			ImGui.SameLine(0f, M3.Space2);
-			if (Button($"##{id}_picker_reset", M3Fork.T("Reset"), M3ButtonStyle.Text, FontAwesomeIcon.Undo, enabled: fallback != color))
+			if (Button("##reset", M3Fork.T("Reset"), M3ButtonStyle.Text, FontAwesomeIcon.Undo, enabled: !SameColor(fallback, color, alpha)))
 			{
-				color = fallback;
+				color = alpha ? fallback : fallback with { W = 1f };
 				changed = true;
 			}
 		}
