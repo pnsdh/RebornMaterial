@@ -11,6 +11,7 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 	private const long PadRetryMilliseconds = 1000;
 	private const long PolledFreshMilliseconds = 250;
 
+	private static readonly Lock Sync = new();
 	private static M3GamepadBlocker? _instance;
 	private static long _lastPadRetryAt;
 	private static int _polledButtons;
@@ -68,22 +69,33 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 
 	public static void Enable(bool movement, bool camera, bool buttons)
 	{
-		try
+		lock (Sync)
 		{
-			_instance ??= new M3GamepadBlocker();
-			_instance._movement = movement;
-			_instance._camera = camera;
-			_instance._buttons = buttons;
-			IsEnabled = _instance.Apply();
-		}
-		catch (Exception ex)
-		{
-			M3Services.Log?.Warning($"[RebornMaterial] Controller input blocking isn't available: {ex.Message}");
-			Disable();
+			try
+			{
+				_instance ??= new M3GamepadBlocker();
+				_instance._movement = movement;
+				_instance._camera = camera;
+				_instance._buttons = buttons;
+				IsEnabled = _instance.Apply();
+			}
+			catch (Exception ex)
+			{
+				M3Services.Log?.Warning($"[RebornMaterial] Controller input blocking isn't available: {ex.Message}");
+				DisableLocked();
+			}
 		}
 	}
 
 	public static void Disable()
+	{
+		lock (Sync)
+		{
+			DisableLocked();
+		}
+	}
+
+	private static void DisableLocked()
 	{
 		if (_instance == null)
 		{
@@ -104,16 +116,20 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 
 	public static void Dispose()
 	{
-		IsEnabled = false;
-		Volatile.Write(ref _polledAt, 0);
-		_lastPadRetryAt = 0;
-		_instance?.DisposeHooks();
-		_instance = null;
+		lock (Sync)
+		{
+			IsEnabled = false;
+			Volatile.Write(ref _polledAt, 0);
+			_lastPadRetryAt = 0;
+			_instance?.DisposeHooks();
+			_instance = null;
+		}
 	}
 
 	internal static void Tick()
 	{
-		if (_instance == null || !_instance._buttons || _instance._padHook != null)
+		var instance = _instance;
+		if (instance == null || !instance._buttons || instance._padHook != null)
 		{
 			return;
 		}
@@ -124,19 +140,28 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 			return;
 		}
 
-		_lastPadRetryAt = now;
-		try
+		lock (Sync)
 		{
-			_instance.EnsurePadHook();
-			if (_instance._padHook != null)
+			instance = _instance;
+			if (instance == null || !instance._buttons || instance._padHook != null)
 			{
-				_instance._padHook.Enable();
-				IsEnabled = true;
+				return;
 			}
-		}
-		catch (Exception ex)
-		{
-			M3Services.Log?.Warning($"[RebornMaterial] Controller button hook failed: {ex.Message}");
+
+			_lastPadRetryAt = now;
+			try
+			{
+				instance.EnsurePadHook();
+				if (instance._padHook != null)
+				{
+					instance._padHook.Enable();
+					IsEnabled = true;
+				}
+			}
+			catch (Exception ex)
+			{
+				M3Services.Log?.Warning($"[RebornMaterial] Controller button hook failed: {ex.Message}");
+			}
 		}
 	}
 

@@ -183,6 +183,10 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 
 	protected virtual float TopAppBarTrailingWidth => 0f;
 
+	protected virtual float MinimumDrawerWidth => 190f;
+
+	protected virtual float MaximumDrawerFraction => 0.4f;
+
 	protected virtual void DrawTopAppBarTrailing(in M3TopAppBar.Scope bar)
 	{
 	}
@@ -211,7 +215,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 		var iconsOnly = M3.Settings.UiIconSidebar;
 		var expanded = !iconsOnly && available >= 600f * Scale;
 		var sidebarWidth = iconsOnly ? MathF.Min(M3Navigation.IconStripWidth, available * 0.3f)
-			: expanded ? MathF.Min(DrawerWidth(), available * 0.4f)
+			: expanded ? MathF.Min(DrawerWidth(), available * Math.Clamp(MaximumDrawerFraction, 0.1f, 0.6f))
 			: MathF.Min(84f * Scale, available * 0.3f);
 
 		var origin = ImGui.GetCursorScreenPos();
@@ -315,7 +319,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 			_drawerWidest = widest;
 		}
 
-		return MathF.Max(190f * Scale, _drawerWidest + (24f * Scale) + M3Style.Spacing(16f, 12f) + M3Style.Spacing(14f, 10f) + (20f * Scale));
+		return MathF.Max(MathF.Max(0f, MinimumDrawerWidth) * Scale, _drawerWidest + (24f * Scale) + M3Style.Spacing(16f, 12f) + M3Style.Spacing(14f, 10f) + (20f * Scale));
 	}
 
 	private void DrawNavigation(float width, bool expanded, bool iconsOnly)
