@@ -235,6 +235,17 @@ public static class M3Gallery
 	private static int _orderSelected;
 	private static string _treeSelected = string.Empty;
 	private static int _manyTabs;
+	private static float _splitRatio = 0.35f;
+	private static float _splitInner = 0.5f;
+	private static readonly M3Timeline _timeline = new() { MinSpan = 2 };
+	private static double _timelineNow = 42;
+	private static bool _timelinePlaying;
+	private static int _timelineSelected = -1;
+	private static readonly (double Start, double Duration, string Name)[] _timelineCasts =
+	[
+		(4, 5, "Raidwide"), (14, 3, "Cleave"), (15, 6, "Line AOE"), (26, 4, "Stack"), (27, 2.5, "Spread"), (40, 7, "Adds"),
+		(52, 3, "Tankbuster"), (61, 5, "Knockback"), (62, 4, "Donut"), (75, 6, "Enrage"),
+	];
 	private static readonly M3Tab[] _manyTabItems =
 	[
 		new("Items"), new("Fish"), new("Weather"), new("Alarms"), new("Gather groups"), new("Gather window"),
@@ -1621,6 +1632,40 @@ public static class M3Gallery
 		{
 			M3Snackbar.Show($"New order: {string.Join(", ", _order)}", duration: 2f);
 		}
+
+		Heading("Splitter", isNew: true);
+		Caption("Drag a handle to resize the panes, or double-click it to reset. Splitters nest.");
+		DrawSplitter();
+	}
+
+	private static void DrawSplitter()
+	{
+		var scale = M3.Scale;
+		using var outer = M3Splitter.Begin("##gallery_split", ref _splitRatio, M3SplitLayout.Columns, 120f * scale, 160f * scale,
+			new Vector2(RowWidth, 220f * scale), framed: true, resetRatio: 0.35f);
+		if (outer)
+		{
+			M3Text.Draw("First pane", M3TextStyle.Label);
+			Caption($"{_splitRatio:P0} of the width");
+		}
+
+		if (!M3Splitter.Next())
+		{
+			return;
+		}
+
+		using var inner = M3Splitter.Begin("##gallery_split_inner", ref _splitInner, M3SplitLayout.Rows, 48f * scale, 48f * scale, resetRatio: 0.5f);
+		if (inner)
+		{
+			ImGui.SetCursorPos(new Vector2(M3.Space2, M3.Space2));
+			M3Text.Draw("Top pane", M3TextStyle.Label);
+		}
+
+		if (M3Splitter.Next())
+		{
+			ImGui.SetCursorPos(new Vector2(M3.Space2, M3.Space2));
+			M3Text.Draw("Bottom pane", M3TextStyle.Label);
+		}
 	}
 
 	private static void DrawTree()
@@ -1908,6 +1953,84 @@ public static class M3Gallery
 		Heading("Table view", isNew: true);
 		Caption("The same numbers as a table, so nothing depends on hovering.");
 		M3Chart.Table("##gallery_chart_table", _sizeBuckets, _sizeSeries, categoryTitle: "Size");
+
+		Heading("Timeline", isNew: true);
+		Caption("Click or drag to seek, scroll to zoom, Shift+scroll or right-drag to pan, double-click to fit. Drag the bar underneath to move the view.");
+		DrawTimeline(width);
+	}
+
+	private static void DrawTimeline(float width)
+	{
+		var s = M3.Scheme;
+		const double length = 90;
+		if (_timelinePlaying)
+		{
+			_timelineNow += ImGui.GetIO().DeltaTime;
+			if (_timelineNow >= length)
+			{
+				_timelineNow = length;
+				_timelinePlaying = false;
+			}
+		}
+
+		if (M3Widgets.IconButton("##gallery_timeline_play", _timelinePlaying ? FontAwesomeIcon.Pause : FontAwesomeIcon.Play, _timelinePlaying ? "Pause" : "Play"))
+		{
+			_timelinePlaying = !_timelinePlaying;
+			if (_timelinePlaying && _timelineNow >= length)
+			{
+				_timelineNow = 0;
+			}
+		}
+
+		ImGui.SameLine(0f, M3.Space2);
+		var follow = _timeline.Follow;
+		if (M3Widgets.LabeledCheckbox("Follow the playhead", ref follow))
+		{
+			_timeline.Follow = follow;
+		}
+
+		Beside(M3Timeline.FormatTime(_timelineNow, 0.01));
+
+		_timeline.Begin("##gallery_timeline", 0, length, _timelineNow, width);
+		_timeline.Band(0, 33, s.Primary, "Phase 1");
+		_timeline.Band(33, 58, s.Tertiary, "Adds");
+		_timeline.Band(58, length, s.Secondary, "Phase 2");
+
+		_timeline.Lane("Casts", FontAwesomeIcon.Bolt, stack: true);
+		for (var i = 0; i < _timelineCasts.Length; i++)
+		{
+			var (start, duration, name) = _timelineCasts[i];
+			_timeline.Range(start, start + duration, M3Chart.SeriesColor(i), name, $"{name}: {M3Timeline.FormatTime(start, 0.1)} for {duration:0.0}s", i, _timelineSelected == i);
+		}
+
+		_timeline.Lane("Deaths", FontAwesomeIcon.SkullCrossbones, s.Error);
+		_timeline.Marker(29.4, s.Error, M3TimelineMarker.Icon, "Player died to Stack", 100, icon: FontAwesomeIcon.SkullCrossbones);
+		_timeline.Marker(64.1, s.Error, M3TimelineMarker.Icon, "Player died to Knockback", 101, icon: FontAwesomeIcon.SkullCrossbones);
+
+		_timeline.Lane("Warnings", FontAwesomeIcon.ExclamationTriangle, s.Warning);
+		_timeline.Marker(17.8, s.Warning, M3TimelineMarker.Triangle, "Unpredicted hit: Line AOE", 200);
+		_timeline.Marker(45.2, s.Warning, M3TimelineMarker.Diamond, "Component error", 201);
+		_timeline.Marker(70, s.Info, M3TimelineMarker.Tick, "User marker", 202);
+
+		var result = _timeline.End();
+		if (result.Seek is { } seek)
+		{
+			_timelineNow = seek;
+		}
+
+		if (result.Clicked is { } clicked)
+		{
+			_timelineSelected = clicked;
+			if (clicked < _timelineCasts.Length)
+			{
+				_timelineNow = _timelineCasts[clicked].Start;
+			}
+		}
+
+		if (result.RightClicked is { } right)
+		{
+			Pressed($"Right-clicked item {right}");
+		}
 	}
 
 	#endregion

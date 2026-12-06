@@ -74,6 +74,7 @@ public static class M3
 		M3Widgets.Reset();
 		M3Menu.Reset();
 		M3Tree.Reset();
+		M3Splitter.Reset();
 		M3Navigation.Reset();
 		M3Draw.Reset();
 		M3Style.Reset();
