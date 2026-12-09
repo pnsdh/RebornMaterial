@@ -211,7 +211,9 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 		StepPageFromGamepad();
 
 		var available = MathF.Max(1f, ImGui.GetContentRegionAvail().X);
-		var spacing = ImGui.GetStyle().ItemSpacing.X;
+		var leftGap = M3Style.Spacing(8f, 6f);
+		var rightGap = M3Style.Spacing(16f, 12f);
+		var spacing = leftGap + rightGap;
 		var iconsOnly = M3.Settings.UiIconSidebar;
 		var expanded = !iconsOnly && available >= 600f * Scale;
 		var sidebarWidth = iconsOnly ? MathF.Min(M3Navigation.IconStripWidth, available * 0.3f)
@@ -220,7 +222,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 
 		var origin = ImGui.GetCursorScreenPos();
 		var paneHeight = MathF.Max(1f, ImGui.GetContentRegionAvail().Y);
-		var dividerX = origin.X + sidebarWidth + (spacing * 0.5f);
+		var dividerX = origin.X + sidebarWidth + leftGap;
 		ImGui.GetWindowDrawList().AddLine(new Vector2(dividerX, origin.Y), new Vector2(dividerX, origin.Y + paneHeight),
 			M3.U32(M3.Scheme.OutlineVariant, 0.45f), 1f * Scale);
 

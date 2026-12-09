@@ -7,6 +7,12 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 	: M3FoldWindow(name, title, initialSize, constraints)
 {
 	private string _loggedError = string.Empty;
+	private Vector2 _outerWindowSize = Vector2.Zero;
+	private float _chromeWidth;
+	private float _chromeHeight;
+	private Vector2 _desiredAutoSize = Vector2.Zero;
+	private bool _hasDesiredAutoSize;
+	private float _reportedContentWidth;
 
 	protected virtual string Title => BrandLabel;
 
@@ -14,7 +20,34 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 
 	protected virtual bool BodyScrolls => true;
 
+	protected virtual bool AutoSizeToContent => false;
+
+	protected override bool PreventResize => AutoSizeToContent;
+
+	protected void SetAutoSizeContentWidth(float contentWidth)
+	{
+		_reportedContentWidth = MathF.Max(_reportedContentWidth, contentWidth);
+	}
+
 	protected abstract void DrawContents();
+
+	protected override void DrawAlways()
+	{
+		base.DrawAlways();
+		if (IsMinimized)
+		{
+			return;
+		}
+
+		_outerWindowSize = ImGui.GetWindowSize();
+		if (AutoSizeToContent
+		 && _hasDesiredAutoSize
+		 && (MathF.Abs(_outerWindowSize.X - _desiredAutoSize.X) > 1f
+		  || MathF.Abs(_outerWindowSize.Y - _desiredAutoSize.Y) > 1f))
+		{
+			ImGui.SetWindowSize(_desiredAutoSize, ImGuiCond.Always);
+		}
+	}
 
 	protected override void DrawOpen()
 	{
@@ -28,10 +61,35 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 		{
 			if (body)
 			{
+				var bodySize = ImGui.GetWindowSize();
+				if (_outerWindowSize.Y >= bodySize.Y && _outerWindowSize.Y > 0f)
+				{
+					_chromeWidth = MathF.Max(0f, _outerWindowSize.X - bodySize.X);
+					_chromeHeight = MathF.Max(0f, _outerWindowSize.Y - bodySize.Y);
+				}
+
+				_reportedContentWidth = 0f;
 				var cardDepth = M3Card.Depth;
 				try
 				{
 					DrawContents();
+					if (AutoSizeToContent)
+					{
+						var minSize = (DefaultConstraints?.MinimumSize ?? new Vector2(180f, 100f)) * M3.Scale;
+						var maxConstraint = (DefaultConstraints?.MaximumSize ?? new Vector2(1200f, 1200f)) * M3.Scale;
+						var viewportMax = ImGui.GetMainViewport().WorkSize * 0.9f;
+						var maxW = MathF.Min(maxConstraint.X, viewportMax.X);
+						var maxH = MathF.Min(maxConstraint.Y, viewportMax.Y);
+						var pad = ImGui.GetStyle().WindowPadding;
+						var chromeW = _chromeWidth > 0f ? _chromeWidth : 16f * M3.Scale;
+						var chromeH = _chromeHeight > 0f ? _chromeHeight : 56f * M3.Scale;
+						var desiredW = _reportedContentWidth > 0f
+							? Math.Clamp(MathF.Ceiling(_reportedContentWidth + chromeW + (pad.X * 2f) + (4f * M3.Scale)), minSize.X, maxW)
+							: _outerWindowSize.X;
+						var desiredH = Math.Clamp(MathF.Ceiling(ImGui.GetCursorPosY() + (pad.Y * 2f) + chromeH + (8f * M3.Scale)), minSize.Y, maxH);
+						_desiredAutoSize = new Vector2(desiredW, desiredH);
+						_hasDesiredAutoSize = true;
+					}
 				}
 				catch (Exception ex)
 				{

@@ -4,6 +4,13 @@ namespace RebornMaterial;
 
 public static class M3Table
 {
+	public const ImGuiTableFlags StandardFlags = ImGuiTableFlags.BordersInnerH
+		| ImGuiTableFlags.RowBg
+		| ImGuiTableFlags.SizingFixedFit
+		| ImGuiTableFlags.PadOuterX;
+
+	public const string ColumnVisibilityPopupId = "##m3_col_vis";
+
 	public static Scope PushStyle()
 	{
 		var s = M3.Scheme;
@@ -15,7 +22,6 @@ public static class M3Table
 
 	public static void Header(string text, string? tooltip = null, bool center = true)
 	{
-		using (ImRaii.PushFont(M3.LabelSmall))
 		using (ImRaii.PushColor(ImGuiCol.Text, M3.Scheme.OnSurfaceVariant))
 		{
 			if (center)
@@ -29,6 +35,65 @@ public static class M3Table
 		if (tooltip != null)
 		{
 			M3Tooltip.Hovered(tooltip);
+		}
+	}
+
+	public static void HeadersRow(float tableMinX, float tableMaxX, string popupId = ColumnVisibilityPopupId)
+	{
+		var headerMinY = ImGui.GetCursorScreenPos().Y;
+		ImGui.TableHeadersRow();
+		var headerMaxY = MathF.Max(ImGui.GetCursorScreenPos().Y, headerMinY + ImGui.GetFrameHeight());
+		CheckHeaderRightClick(tableMinX, tableMaxX, headerMinY, headerMaxY, popupId);
+	}
+
+	public static void CheckHeaderRightClick(float tableMinX, float tableMaxX, float headerMinY, float headerMaxY, string popupId = ColumnVisibilityPopupId)
+	{
+		if (ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)
+		 && ImGui.IsMouseHoveringRect(new Vector2(tableMinX, headerMinY), new Vector2(tableMaxX, headerMaxY), clip: false)
+		 && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+		{
+			ImGui.OpenPopup(popupId);
+		}
+	}
+
+	public static void DrawColumnVisibilityPopup(string tableKey, ReadOnlySpan<(string Key, string Label)> columns,
+		M3TableColumnVisibility visibility, string popupId = ColumnVisibilityPopupId)
+	{
+		DrawColumnVisibilityPopup(columns,
+			key => visibility.IsVisible(tableKey, key),
+			(key, visible) => visibility.SetVisible(tableKey, key, visible),
+			visibility.HasHidden(tableKey),
+			() => visibility.Reset(tableKey),
+			popupId);
+	}
+
+	public static void DrawColumnVisibilityPopup(ReadOnlySpan<(string Key, string Label)> columns, Func<string, bool> isVisible,
+		Action<string, bool> setVisible, bool hasHidden, Action? resetAll = null, string popupId = ColumnVisibilityPopupId)
+	{
+		using var popup = ImRaii.Popup(popupId);
+		if (!popup)
+		{
+			return;
+		}
+
+		M3Text.Draw("Columns", M3TextStyle.Label);
+		ImGui.Separator();
+		foreach (var (key, label) in columns)
+		{
+			var visible = isVisible(key);
+			if (ImGui.Checkbox($"{label}##col_{key}", ref visible))
+			{
+				setVisible(key, visible);
+			}
+		}
+
+		if (hasHidden && resetAll != null)
+		{
+			ImGui.Separator();
+			if (ImGui.MenuItem("Show all columns"))
+			{
+				resetAll();
+			}
 		}
 	}
 
@@ -82,6 +147,52 @@ public static class M3Table
 			{
 				ImGui.PopStyleColor(colors);
 			}
+		}
+	}
+}
+
+public sealed class M3TableColumnVisibility(IDictionary<string, HashSet<string>> storage, Action? onChanged = null)
+{
+	public bool IsVisible(string tableKey, string columnKey)
+		=> !storage.TryGetValue(tableKey, out var hidden) || !hidden.Contains(columnKey);
+
+	public void SetVisible(string tableKey, string columnKey, bool visible)
+	{
+		if (visible)
+		{
+			if (storage.TryGetValue(tableKey, out var hidden) && hidden.Remove(columnKey))
+			{
+				if (hidden.Count == 0)
+				{
+					storage.Remove(tableKey);
+				}
+
+				onChanged?.Invoke();
+			}
+		}
+		else
+		{
+			if (!storage.TryGetValue(tableKey, out var hidden))
+			{
+				hidden = new HashSet<string>(StringComparer.Ordinal);
+				storage[tableKey] = hidden;
+			}
+
+			if (hidden.Add(columnKey))
+			{
+				onChanged?.Invoke();
+			}
+		}
+	}
+
+	public bool HasHidden(string tableKey)
+		=> storage.TryGetValue(tableKey, out var hidden) && hidden.Count > 0;
+
+	public void Reset(string tableKey)
+	{
+		if (storage.Remove(tableKey))
+		{
+			onChanged?.Invoke();
 		}
 	}
 }

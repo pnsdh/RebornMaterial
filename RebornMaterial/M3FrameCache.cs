@@ -53,6 +53,11 @@ internal sealed class M3FrameCache<T>(int capacity, Func<int> frameCounter)
 		_entries[key] = (value, frame);
 	}
 
+	public void Remove(uint key)
+	{
+		_ = _entries.Remove(key);
+	}
+
 	public void Clear()
 	{
 		_entries.Clear();

@@ -40,6 +40,10 @@ public abstract class M3FoldWindow : M3Window
 
 	protected virtual ImGuiWindowFlags ExtraFlags => ImGuiWindowFlags.None;
 
+	protected virtual bool PreventResize => false;
+
+	protected WindowSizeConstraints? DefaultConstraints => _defaultConstraints;
+
 	public bool IsMinimized => _fold.IsMinimized;
 
 	protected int ShownActions => Math.Min(_shownActions, WindowActions.Length);
@@ -69,7 +73,7 @@ public abstract class M3FoldWindow : M3Window
 
 	protected sealed override void PreDrawThemed()
 	{
-		Flags = FoldFlags | ExtraFlags;
+		Flags = FoldFlags | ExtraFlags | (PreventResize ? ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None);
 		PreDrawFold();
 		if (_fold.Prepare(this, ShownActions, Brand))
 		{

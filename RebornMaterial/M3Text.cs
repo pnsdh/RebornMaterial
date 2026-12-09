@@ -42,6 +42,28 @@ public static class M3Text
 		}
 	}
 
+	public static void SectionHeader(string title, string? subtitle = null, string separator = " — ")
+	{
+		if (string.IsNullOrEmpty(subtitle))
+		{
+			Draw(title, M3TextStyle.Body);
+			return;
+		}
+
+		Draw(title, M3TextStyle.Body);
+		ImGui.SameLine(0f, 0f);
+		Draw($"{separator}{subtitle}", M3TextStyle.Muted);
+	}
+
+	public static void SubHeader(string title, string? subtitle = null)
+	{
+		Draw(title, M3TextStyle.Label);
+		if (!string.IsNullOrEmpty(subtitle))
+		{
+			Draw(subtitle, M3TextStyle.Muted);
+		}
+	}
+
 	public static void Bullet(string text, M3TextStyle style = M3TextStyle.Body, bool wrap = true, Vector4? dot = null)
 	{
 		var scale = M3.Scale;

@@ -154,7 +154,7 @@ public static partial class M3Widgets
 
 		var delta = MathF.Min(ImGui.GetIO().DeltaTime, 0.1f);
 
-		_ = _holdProgress.TryGet(key, out var progress);
+		var hadEntry = _holdProgress.TryGet(key, out var progress);
 		var done = false;
 
 		if (held && progress >= 0f && !ImGui.IsItemActivated())
@@ -174,6 +174,10 @@ public static partial class M3Widgets
 		if (progress != 0f || active)
 		{
 			_holdProgress.Set(key, progress);
+		}
+		else if (hadEntry)
+		{
+			_holdProgress.Remove(key);
 		}
 
 		var shown = progress < 0f ? 1f : progress;
