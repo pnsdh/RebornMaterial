@@ -94,7 +94,7 @@ public sealed class M3SettingsSearchResult(M3SettingsPage page, M3SettingsGroup 
 
 	internal string OpenId => _openId ??= $"##search_open_{Page.Id}_{Group.Id}";
 
-	internal string OpenLabel => _openLabel ??= $"Open {Page.Label}";
+	internal string OpenLabel => _openLabel ??= string.Format(M3Fork.T("Open {0}"), Page.Label);
 }
 
 public static class M3SettingsSearch
@@ -143,7 +143,7 @@ public static class M3SettingsSearch
 	{
 		if (results.Count == 0)
 		{
-			M3Widgets.EmptyState("##m3_settings_search_empty", "No settings found", $"Nothing matches \"{text.Trim()}\". Try a shorter or different word.",
+			M3Widgets.EmptyState("##m3_settings_search_empty", M3Fork.T("No settings found"), string.Format(M3Fork.T("Nothing matches \"{0}\". Try a shorter or different word."), text.Trim()),
 				FontAwesomeIcon.Search);
 			return null;
 		}
@@ -153,7 +153,7 @@ public static class M3SettingsSearch
 		{
 			if (i >= MaxResults)
 			{
-				M3Text.Draw($"Showing the first {MaxResults} of {results.Count} groups. Refine the search to see the rest.", M3TextStyle.Muted, true);
+				M3Text.Draw(string.Format(M3Fork.T("Showing the first {0} of {1} groups. Refine the search to see the rest."), MaxResults, results.Count), M3TextStyle.Muted, true);
 				break;
 			}
 

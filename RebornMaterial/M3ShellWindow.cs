@@ -151,7 +151,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 
 	protected virtual bool SupportsSearch => false;
 
-	protected virtual string SearchHint => "Search";
+	protected virtual string SearchHint => M3Fork.T("Search");
 
 	protected virtual void OnSearchChanged(string text)
 	{
@@ -348,7 +348,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 				var button = M3Widgets.IconButtonSize;
 				ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, (inner - button) * 0.5f));
 				var open = RailSearchOpen;
-				if (M3Widgets.IconToggle(_searchToggleId, FontAwesomeIcon.Search, ref open, open ? "Close search" : SearchHint))
+				if (M3Widgets.IconToggle(_searchToggleId, FontAwesomeIcon.Search, ref open, open ? M3Fork.T("Close search") : SearchHint))
 				{
 					if (open)
 					{
@@ -533,13 +533,13 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 				M3Services.Log?.Error(ex, $"[RebornMaterial] Exception while drawing page {pageName}");
 			}
 
-			M3Widgets.Banner($"##{_idPrefix}_page_error", $"Something went wrong while drawing this page: {ex.Message}", M3Severity.Error, FontAwesomeIcon.Bug);
+			M3Widgets.Banner($"##{_idPrefix}_page_error", string.Format(M3Fork.T("Something went wrong while drawing this page: {0}"), ex.Message), M3Severity.Error, FontAwesomeIcon.Bug);
 		}
 	}
 
 	private void DrawTopAppBar(M3Page? page)
 	{
-		var pageTitle = Searching ? "Search results" : page?.Label ?? _title;
+		var pageTitle = Searching ? M3Fork.T("Search results") : page?.Label ?? _title;
 		var subtitle = Searching ? SearchSubtitle(_searchText) : page?.Description;
 
 		var clearSize = M3Widgets.IconButtonSize;
@@ -551,7 +551,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 		if (Searching)
 		{
 			ImGui.SetCursorScreenPos(bar.TrailingPosition(clearSize));
-			if (M3Widgets.IconButton(_clearSearchId, FontAwesomeIcon.Times, "Clear search"))
+			if (M3Widgets.IconButton(_clearSearchId, FontAwesomeIcon.Times, M3Fork.T("Clear search")))
 			{
 				ClearSearch();
 			}

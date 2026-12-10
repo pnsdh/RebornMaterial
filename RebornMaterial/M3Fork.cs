@@ -47,6 +47,8 @@ public static class M3Fork
 	/// <summary>
 	/// Translates the library's own built-in strings (tooltips such as "Clear search", placeholder text). Set it to
 	/// the plugin's translation function; it receives the English text and returns what to show.
+	/// Sentences that carry a value pass the format string (with <c>{0}</c>) and fill the value in afterwards, so
+	/// the key stays the same.
 	/// </summary>
 	public static Func<string, string>? Localize { get; set; }
 

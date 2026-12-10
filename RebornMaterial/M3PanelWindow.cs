@@ -101,7 +101,7 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 						M3Services.Log?.Error(ex, $"[RebornMaterial] Exception while drawing {Title}");
 					}
 
-					M3Widgets.Banner("##panel_error", $"Something went wrong while drawing this window: {ex.Message}", M3Severity.Error, FontAwesomeIcon.Bug);
+					M3Widgets.Banner("##panel_error", string.Format(M3Fork.T("Something went wrong while drawing this window: {0}"), ex.Message), M3Severity.Error, FontAwesomeIcon.Bug);
 				}
 			}
 		}

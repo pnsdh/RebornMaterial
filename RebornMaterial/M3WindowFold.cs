@@ -305,7 +305,7 @@ public sealed class M3WindowFold
 		}
 
 		M3Menu.Divider();
-		if (M3Menu.Item("##opt_reset", "Reset size & position", FontAwesomeIcon.Undo))
+		if (M3Menu.Item("##opt_reset", M3Fork.T("Reset size & position"), FontAwesomeIcon.Undo))
 		{
 			window.IsPinned = false;
 			window.IsClickthrough = false;
