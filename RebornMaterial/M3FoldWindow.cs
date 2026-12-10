@@ -1,5 +1,7 @@
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using System.Runtime.InteropServices;
 
 namespace RebornMaterial;
 
@@ -17,7 +19,21 @@ public abstract class M3FoldWindow : M3Window
 	private readonly string _brandLabel;
 	private readonly Vector2 _defaultSize;
 	private readonly WindowSizeConstraints? _defaultConstraints;
+	private readonly List<TitleBarButton> _sortedTitleButtons = [];
 	private int _shownActions = int.MaxValue;
+	private Vector2 _headerMin;
+	private Vector2 _headerMax;
+	private bool _hasHeaderRect;
+	private bool _allowDoubleClickFold;
+	private bool _draggingHeader;
+	private Vector2 _dragOffset;
+	private Vector2 _lastWindowPos;
+	private Vector2 _lastWindowSize;
+	private float? _windowOpacity;
+	private float? _backgroundBlur;
+	private bool _pushedOpacity;
+	private bool _pushedBlurBg;
+	private bool _resetSizeAndPos;
 
 	protected M3FoldWindow(string name, string brandLabel, Vector2 initialSize, WindowSizeConstraints? constraints = null)
 		: base(name, FoldFlags)
@@ -42,11 +58,29 @@ public abstract class M3FoldWindow : M3Window
 
 	protected virtual bool PreventResize => false;
 
+	protected ImGuiWindowFlags ClickthroughFlags => IsClickthrough ? ImGuiWindowFlags.NoInputs : ImGuiWindowFlags.None;
+
+	protected virtual bool ShowWindowOptionsMenu => true;
+
 	protected WindowSizeConstraints? DefaultConstraints => _defaultConstraints;
 
 	public bool IsMinimized => _fold.IsMinimized;
 
-	protected int ShownActions => Math.Min(_shownActions, WindowActions.Length);
+	public float? WindowOpacity
+	{
+		get => _windowOpacity;
+		set => _windowOpacity = value;
+	}
+
+	public float? BackgroundBlur
+	{
+		get => _backgroundBlur;
+		set => _backgroundBlur = value;
+	}
+
+	protected int TotalWindowActionCount => WindowActions.Length + TitleBarButtons.Count;
+
+	protected int ShownActions => Math.Min(_shownActions, TotalWindowActionCount);
 
 	public void Restore()
 	{
@@ -73,19 +107,47 @@ public abstract class M3FoldWindow : M3Window
 
 	protected sealed override void PreDrawThemed()
 	{
-		Flags = FoldFlags | ExtraFlags | (PreventResize ? ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None);
+		_hasHeaderRect = false;
+		Flags = FoldFlags | ExtraFlags
+			| ClickthroughFlags
+			| (PreventResize ? ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None)
+			| (IsPinned ? ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None);
 		PreDrawFold();
-		if (_fold.Prepare(this, ShownActions, Brand))
+		if (_fold.Prepare(this, ShownActions, Brand, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu))
 		{
 			Position = null;
 			Size = _defaultSize;
 			SizeCondition = ImGuiCond.FirstUseEver;
 			SizeConstraints = _defaultConstraints;
 		}
+
+		if (WindowOpacity is { } opacity)
+		{
+			ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Clamp(opacity, 0.1f, 1f));
+			_pushedOpacity = true;
+		}
+
+		if (AllowBackgroundBlur && BackgroundBlur is { } blur && blur > 0f && !BgAlpha.HasValue)
+		{
+			ImGui.PushStyleColor(ImGuiCol.WindowBg, M3.Alpha(M3.Scheme.Surface, float.Lerp(0.97f, 0.55f, Math.Clamp(blur, 0f, 1f))));
+			_pushedBlurBg = true;
+		}
 	}
 
 	protected sealed override void PostDrawThemed()
 	{
+		if (_pushedBlurBg)
+		{
+			ImGui.PopStyleColor();
+			_pushedBlurBg = false;
+		}
+
+		if (_pushedOpacity)
+		{
+			ImGui.PopStyleVar();
+			_pushedOpacity = false;
+		}
+
 		_fold.PopStyle();
 		PostDrawFold();
 	}
@@ -106,6 +168,7 @@ public abstract class M3FoldWindow : M3Window
 			M3Snackbar.HostClosed();
 		}
 
+		_draggingHeader = false;
 		_fold.Reset();
 		base.OnClose();
 	}
@@ -127,6 +190,15 @@ public abstract class M3FoldWindow : M3Window
 
 	public sealed override void Draw()
 	{
+		_lastWindowPos = ImGui.GetWindowPos();
+		_lastWindowSize = ImGui.GetWindowSize();
+		ImGuiP.GetCurrentWindow().InheritNoInputs = IsClickthrough;
+		if (AllowBackgroundBlur && BackgroundBlur is { } blur && blur > 0f)
+		{
+			ImGuiHelpers.PrependBlurBehind(ImGui.GetWindowDrawList(), _lastWindowPos, _lastWindowPos + _lastWindowSize,
+				Math.Clamp(blur, 0f, 1f) * 3f, _fold.Rounding);
+		}
+
 		_fold.BlocksGameInput = BlocksGameInput;
 		_fold.BeginDraw();
 		DrawAlways();
@@ -136,24 +208,64 @@ public abstract class M3FoldWindow : M3Window
 			using var alpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, _fold.ContentAlpha);
 			DrawBackdrop(_fold.Rounding);
 
-			using var content = _fold.BeginContent("##fold_content");
+			using var content = _fold.BeginContent("##fold_content", IsClickthrough);
 			if (content)
 			{
 				DrawOpen();
 			}
 		}
 
+		SortTitleBarButtons();
 		var actions = WindowActions;
-		var first = actions.Length - Math.Min(_shownActions, actions.Length);
-		var pressed = _fold.DrawBar("##fold_actions", actions.AsSpan(first), Brand, out var closed, M3.Scheme.SurfaceContainerHigh);
+		var titleButtons = CollectionsMarshal.AsSpan(_sortedTitleButtons);
+		var total = actions.Length + titleButtons.Length;
+		var first = total - Math.Min(_shownActions, total);
+		var shownActions = first < actions.Length ? actions.AsSpan(first) : default;
+		var firstTitle = Math.Max(0, first - actions.Length);
+		var shownTitleButtons = firstTitle < titleButtons.Length ? titleButtons[firstTitle..] : default;
+
+		var pressed = _fold.DrawBar("##fold_actions", shownActions, shownTitleButtons, Brand, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu,
+			out var unpinned, out var closed, out var menuClicked, out var unclickthrough, M3.Scheme.SurfaceContainerHigh, clickthrough: IsClickthrough);
+		if (unclickthrough)
+		{
+			IsClickthrough = false;
+		}
+
 		if (pressed >= 0)
 		{
 			OnWindowAction(first + pressed);
 		}
 
+		if (unpinned)
+		{
+			IsPinned = false;
+		}
+
 		if (closed)
 		{
 			OnCloseRequested();
+		}
+
+		if (menuClicked && ShowWindowOptionsMenu)
+		{
+			ImGui.OpenPopup("##m3_window_options");
+		}
+
+		ProcessHeaderInteraction();
+		DrawWindowOptionsPopup();
+		if (_resetSizeAndPos)
+		{
+			_resetSizeAndPos = false;
+			var resetSize = _defaultSize * ImGuiHelpers.GlobalScale;
+			var viewport = ImGui.GetWindowViewport();
+			if (viewport.IsNull)
+			{
+				viewport = ImGui.GetMainViewport();
+			}
+
+			var center = viewport.WorkPos + ((viewport.WorkSize - resetSize) * 0.5f);
+			ImGui.SetWindowSize(resetSize, ImGuiCond.Always);
+			ImGui.SetWindowPos(center, ImGuiCond.Always);
 		}
 
 		DrawLast();
@@ -171,7 +283,121 @@ public abstract class M3FoldWindow : M3Window
 
 	protected virtual void DrawBackdrop(float rounding)
 	{
-		M3Draw.WindowBackdrop(rounding);
+		var backdropAlpha = BgAlpha ?? (AllowBackgroundBlur && BackgroundBlur is { } blur && blur > 0f
+			? float.Lerp(1f, 0.45f, Math.Clamp(blur, 0f, 1f))
+			: 1f);
+		M3Draw.WindowBackdrop(rounding, alpha: backdropAlpha);
+	}
+
+	protected void HandleHeaderInteraction(Vector2 min, Vector2 max, bool allowDoubleClickFold = true)
+	{
+		_headerMin = min;
+		_headerMax = max;
+		_hasHeaderRect = true;
+		_allowDoubleClickFold = allowDoubleClickFold;
+	}
+
+	private void SortTitleBarButtons()
+	{
+		_sortedTitleButtons.Clear();
+		var source = TitleBarButtons;
+		for (var i = 0; i < source.Count; i++)
+		{
+			var button = source[i];
+			var insertAt = _sortedTitleButtons.Count;
+			while (insertAt > 0 && _sortedTitleButtons[insertAt - 1].Priority > button.Priority)
+			{
+				insertAt--;
+			}
+
+			_sortedTitleButtons.Insert(insertAt, button);
+		}
+	}
+
+	private void ProcessHeaderInteraction()
+	{
+		if (IsClickthrough)
+		{
+			_draggingHeader = false;
+			return;
+		}
+
+		Vector2 min;
+		Vector2 max;
+		bool allowDoubleClick;
+		if (_fold.IsMinimized && _fold.Amount >= 1f)
+		{
+			min = _lastWindowPos;
+			max = _lastWindowPos + _lastWindowSize;
+			allowDoubleClick = true;
+		}
+		else if (_hasHeaderRect)
+		{
+			min = _headerMin;
+			max = _headerMax;
+			allowDoubleClick = _allowDoubleClickFold;
+		}
+		else
+		{
+			_draggingHeader = false;
+			return;
+		}
+
+		var hoveringHeader = !ImGui.IsAnyItemHovered()
+			&& !ImGui.IsAnyItemActive()
+			&& ImGui.IsMouseHoveringRect(min, max, false)
+			&& ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+
+		if (allowDoubleClick && !IsClickthrough && hoveringHeader && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+		{
+			if (IsMinimized)
+			{
+				Restore();
+			}
+			else
+			{
+				Minimize();
+			}
+		}
+
+		if (ImGui.GetIO().ConfigWindowsMoveFromTitleBarOnly && !IsPinned && !IsClickthrough && !Flags.HasFlag(ImGuiWindowFlags.NoMove))
+		{
+			if (hoveringHeader && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+			{
+				_draggingHeader = true;
+				_dragOffset = ImGui.GetMousePos() - _lastWindowPos;
+			}
+
+			if (_draggingHeader)
+			{
+				if (ImGui.IsMouseDown(ImGuiMouseButton.Left))
+				{
+					ImGui.SetWindowPos(ImGui.GetMousePos() - _dragOffset, ImGuiCond.Always);
+				}
+				else
+				{
+					_draggingHeader = false;
+				}
+			}
+		}
+		else
+		{
+			_draggingHeader = false;
+		}
+	}
+
+	private void DrawWindowOptionsPopup()
+	{
+		if (!ShowWindowOptionsMenu)
+		{
+			return;
+		}
+
+		if (M3WindowFold.DrawOptionsPopup(this, "##m3_window_options", ref _windowOpacity, ref _backgroundBlur))
+		{
+			_fold.Restore();
+			_resetSizeAndPos = true;
+		}
 	}
 
 	protected virtual void OnWindowAction(int index)

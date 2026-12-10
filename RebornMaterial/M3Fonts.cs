@@ -7,6 +7,7 @@ public static class M3Fonts
 {
 	private const int GameFontCapacity = 12;
 	private const int DefaultFontCapacity = 4;
+	private const int MonoFontCapacity = 4;
 
 	private sealed class CachedFont(IFontHandle handle)
 	{
@@ -18,6 +19,7 @@ public static class M3Fonts
 
 	private static readonly Dictionary<int, CachedFont> _handles = [];
 	private static readonly Dictionary<int, CachedFont> _defaultHandles = [];
+	private static readonly Dictionary<int, CachedFont> _monoHandles = [];
 
 	public static ImFontPtr GetFont(float size)
 	{
@@ -32,6 +34,23 @@ public static class M3Fonts
 
 		return Resolve(_defaultHandles, DefaultFontCapacity, key, static px => M3.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(
 			e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(px))));
+	}
+
+	public static ImFontPtr GetMonoFont(float scale)
+	{
+		if (!M3.IsInitialized || MathF.Abs(scale - 1f) < 0.005f)
+		{
+			return UiBuilder.MonoFont;
+		}
+
+		var key = Math.Max(1, (int)MathF.Round(M3.PluginInterface.UiBuilder.FontDefaultSizePx * scale));
+
+		return Resolve(_monoHandles, MonoFontCapacity, key, static px => M3.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(
+			e => e.OnPreBuild(tk =>
+			{
+				var cfg = new SafeFontConfig { SizePx = px };
+				tk.AddDalamudAssetFont(Dalamud.DalamudAsset.InconsolataRegular, cfg);
+			})));
 	}
 
 	private static ImFontPtr Resolve(Dictionary<int, CachedFont> cache, int capacity, int key, Func<int, IFontHandle> create)
@@ -130,6 +149,23 @@ public static class M3Fonts
 		}
 	}
 
+	internal static void InvalidateDefaultFonts()
+	{
+		foreach (var cached in _defaultHandles.Values)
+		{
+			cached.Handle.Dispose();
+		}
+
+		_defaultHandles.Clear();
+
+		foreach (var cached in _monoHandles.Values)
+		{
+			cached.Handle.Dispose();
+		}
+
+		_monoHandles.Clear();
+	}
+
 	public static void DisposeAll()
 	{
 		foreach (var cached in _handles.Values)
@@ -139,11 +175,6 @@ public static class M3Fonts
 
 		_handles.Clear();
 
-		foreach (var cached in _defaultHandles.Values)
-		{
-			cached.Handle.Dispose();
-		}
-
-		_defaultHandles.Clear();
+		InvalidateDefaultFonts();
 	}
 }

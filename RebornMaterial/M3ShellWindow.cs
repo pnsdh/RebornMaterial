@@ -327,7 +327,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 	private void DrawNavigation(float width, bool expanded, bool iconsOnly)
 	{
 		using var child = ImRaii.Child(_navId, new Vector2(width, -1f), false,
-			ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+			ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ClickthroughFlags);
 		if (!child)
 		{
 			return;
@@ -367,7 +367,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 		var footer = NavigationFooterHeight(expanded);
 		var footerRoom = footer > 0f ? footer + ImGui.GetStyle().ItemSpacing.Y : 0f;
 		using (var list = ImRaii.Child(_navListId, new Vector2(-1f, MathF.Max(1f, ImGui.GetContentRegionAvail().Y - footerRoom)), false,
-			iconsOnly ? ImGuiWindowFlags.NoScrollbar : ImGuiWindowFlags.None))
+			(iconsOnly ? ImGuiWindowFlags.NoScrollbar : ImGuiWindowFlags.None) | ClickthroughFlags))
 		{
 			if (list)
 			{
@@ -473,7 +473,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 
 	private void DrawBody(bool expanded)
 	{
-		using var child = ImRaii.Child(_bodyId, -Vector2.One, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+		using var child = ImRaii.Child(_bodyId, -Vector2.One, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ClickthroughFlags);
 		if (!child)
 		{
 			return;
@@ -504,7 +504,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 
 		var scrolls = searching || page!.Scrolls;
 		using var content = ImRaii.Child(searching ? _searchContentId : ContentId(page!), -Vector2.One, false,
-			scrolls ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+			(scrolls ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) | ClickthroughFlags);
 		if (!content)
 		{
 			return;
@@ -544,8 +544,9 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 
 		var clearSize = M3Widgets.IconButtonSize;
 		var trailing = Searching ? clearSize + (4f * Scale) : TopAppBarTrailingWidth;
-		using var bar = M3TopAppBar.Begin(pageTitle, subtitle, WindowActions.Length, Brand, trailing, minimumActions: MinimumActions);
+		using var bar = M3TopAppBar.Begin(pageTitle, subtitle, TotalWindowActionCount, Brand, trailing, minimumActions: MinimumActions, showClose: ShowCloseButton, showPinned: IsPinned, showClickthrough: IsClickthrough, showMenu: ShowWindowOptionsMenu);
 		SetActionBar(bar.ShownActions, bar.BarTop);
+		HandleHeaderInteraction(bar.Min, bar.Max);
 
 		if (Searching)
 		{

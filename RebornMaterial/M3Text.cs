@@ -25,6 +25,8 @@ public enum M3TextStyle
 	Success,
 
 	Info,
+
+	Mono,
 }
 
 public static class M3Text
@@ -118,6 +120,7 @@ public static class M3Text
 			M3TextStyle.Title => M3.TitleMedium,
 			M3TextStyle.Heading => M3.TitleLarge,
 			M3TextStyle.Label => M3.LabelSmall,
+			M3TextStyle.Mono => M3.Mono,
 			// Fork: a bare null here becomes a null-pointer ImFontPtr (ImFontPtr converts from ImFont*), which pushes
 			// the atlas default font and ignores the text size.
 			_ => (ImFontPtr?)null,

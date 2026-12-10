@@ -47,11 +47,13 @@ public static class M3
 		if (_pluginInterface != null)
 		{
 			_pluginInterface.ActivePluginsChanged -= OnActivePluginsChanged;
+			_pluginInterface.UiBuilder.DefaultFontChanged -= OnDefaultFontChanged;
 		}
 
 		_pluginInterface = pluginInterface;
 		_ = pluginInterface.Create<M3Services>();
 		pluginInterface.ActivePluginsChanged += OnActivePluginsChanged;
+		pluginInterface.UiBuilder.DefaultFontChanged += OnDefaultFontChanged;
 		if (settings != null)
 		{
 			Settings = settings;
@@ -97,6 +99,7 @@ public static class M3
 		if (_pluginInterface != null)
 		{
 			_pluginInterface.ActivePluginsChanged -= OnActivePluginsChanged;
+			_pluginInterface.UiBuilder.DefaultFontChanged -= OnDefaultFontChanged;
 		}
 
 		_pluginInterface = null;
@@ -105,6 +108,11 @@ public static class M3
 	private static void OnActivePluginsChanged(IActivePluginsChangedEventArgs args)
 	{
 		M3Plugins.Invalidate();
+	}
+
+	private static void OnDefaultFontChanged()
+	{
+		M3Fonts.InvalidateDefaultFonts();
 	}
 
 	public static float Scale => ImGuiHelpers.GlobalScale * _elementScale * _windowScale;
@@ -172,9 +180,9 @@ public static class M3
 
 	public static float TextScale => _textScale * _windowScale;
 
-	public static float MotionScale => _motionScale;
+	public static float MotionScale => ReducedMotion ? 0f : _motionScale;
 
-	public static bool ReducedMotion => _motionScale <= 0f;
+	public static bool ReducedMotion => _motionScale <= 0f || (_pluginInterface?.UiBuilder.ShouldUseReducedMotion ?? false);
 
 	public static WindowScaleScope PushWindowScale(float scale)
 	{
@@ -225,6 +233,7 @@ public static class M3
 	public const float DisabledContainer = 0.12f;
 
 	public static ImFontPtr Body => M3Fonts.GetDefaultFont(TextScale);
+	public static ImFontPtr Mono => M3Fonts.GetMonoFont(TextScale);
 	// Fork: sized as ratios of the default font, not fixed pixels (see M3Fork).
 	public static ImFontPtr HeadlineSmall => M3Fonts.GetFont(M3Fork.Px(M3Fork.HeadlineSmallRatio) * TextScale);
 	public static ImFontPtr TitleLarge => M3Fonts.GetFont(M3Fork.Px(M3Fork.TitleLargeRatio) * TextScale);

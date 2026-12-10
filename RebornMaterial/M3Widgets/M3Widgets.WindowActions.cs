@@ -1,5 +1,7 @@
 using Dalamud.Interface.Textures.TextureWraps;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface.Windowing;
 
 namespace RebornMaterial;
 
@@ -16,19 +18,36 @@ public static partial class M3Widgets
 
 	public static Vector2 WindowActionsSize(int actionCount)
 	{
-		return WindowActionsSize(ActionsWidth(actionCount), 1);
+		return WindowActionsSize(actionCount, true, false);
+	}
+
+	public static Vector2 WindowActionsSize(int actionCount, bool showClose, bool showPinned = false, bool showClickthrough = false, bool showMenu = false)
+	{
+		var controls = (showPinned ? 1 : 0) + (showClickthrough ? 1 : 0) + (showMenu ? 1 : 0) + (showClose ? 1 : 0);
+		return WindowActionsSize(ActionsWidth(actionCount), controls);
 	}
 
 	public static Vector2 WindowActionsSize(int actionCount, in M3WindowBrand brand, float minimized)
 	{
-		return WindowActionsSize(LeadingWidth(actionCount, brand, minimized), 2);
+		return WindowActionsSize(actionCount, brand, minimized, true, false);
+	}
+
+	public static Vector2 WindowActionsSize(int actionCount, in M3WindowBrand brand, float minimized, bool showClose, bool showPinned = false, bool showClickthrough = false, bool showMenu = false)
+	{
+		var controls = (showPinned ? 1 : 0) + (showClickthrough ? 1 : 0) + (showMenu ? 1 : 0) + 1 + (showClose ? 1 : 0);
+		return WindowActionsSize(LeadingWidth(actionCount, brand, minimized), controls);
 	}
 
 	public static int WindowActionsThatFit(int actionCount, float available, int minimum = 0)
 	{
+		return WindowActionsThatFit(actionCount, available, minimum, true, false);
+	}
+
+	public static int WindowActionsThatFit(int actionCount, float available, int minimum, bool showClose, bool showPinned = false, bool showClickthrough = false, bool showMenu = false)
+	{
 		var shown = Math.Max(0, actionCount);
 		var floor = Math.Max(0, minimum);
-		while (shown > floor && WindowActionsSize(shown).X > available)
+		while (shown > floor && WindowActionsSize(shown, showClose, showPinned, showClickthrough, showMenu).X > available)
 		{
 			shown--;
 		}
@@ -38,9 +57,14 @@ public static partial class M3Widgets
 
 	public static int WindowActionsThatFit(int actionCount, in M3WindowBrand brand, float available, int minimum = 0)
 	{
+		return WindowActionsThatFit(actionCount, brand, available, minimum, true, false);
+	}
+
+	public static int WindowActionsThatFit(int actionCount, in M3WindowBrand brand, float available, int minimum, bool showClose, bool showPinned = false, bool showClickthrough = false, bool showMenu = false)
+	{
 		var shown = Math.Max(0, actionCount);
 		var floor = Math.Max(0, minimum);
-		while (shown > floor && WindowActionsSize(shown, brand, 0f).X > available)
+		while (shown > floor && WindowActionsSize(shown, brand, 0f, showClose, showPinned, showClickthrough, showMenu).X > available)
 		{
 			shown--;
 		}
@@ -50,15 +74,20 @@ public static partial class M3Widgets
 
 	public static int WindowActions(string id, Vector2 topRight, ReadOnlySpan<M3WindowAction> actions, out bool closed, Vector4? fill = null, string closeTooltip = "Close")
 	{
-		return DrawWindowActions(id, topRight, actions, null, 0f, out _, out closed, fill, closeTooltip);
+		return DrawWindowActions(id, topRight, actions, default, null, 0f, true, false, false, false, out _, out closed, out _, out _, out _, fill, closeTooltip);
 	}
 
 	public static int WindowActions(string id, Vector2 topRight, ReadOnlySpan<M3WindowAction> actions, in M3WindowBrand brand, float minimized, out bool toggled, out bool closed, Vector4? fill = null, string closeTooltip = "Close")
 	{
-		return DrawWindowActions(id, topRight, actions, brand, minimized, out toggled, out closed, fill, closeTooltip);
+		return DrawWindowActions(id, topRight, actions, default, brand, minimized, true, false, false, false, out toggled, out closed, out _, out _, out _, fill, closeTooltip);
 	}
 
-	private static int DrawWindowActions(string id, Vector2 topRight, ReadOnlySpan<M3WindowAction> actions, M3WindowBrand? brand, float minimized, out bool toggled, out bool closed, Vector4? fill, string closeTooltip)
+	public static int WindowActions(string id, Vector2 topRight, ReadOnlySpan<M3WindowAction> actions, ReadOnlySpan<TitleBarButton> titleButtons, in M3WindowBrand brand, float minimized, bool showClose, bool showPinned, bool showClickthrough, bool showMenu, out bool toggled, out bool closed, out bool unpinned, out bool menuClicked, out bool unclickthrough, Vector4? fill = null, string closeTooltip = "Close")
+	{
+		return DrawWindowActions(id, topRight, actions, titleButtons, brand, minimized, showClose, showPinned, showClickthrough, showMenu, out toggled, out closed, out unpinned, out menuClicked, out unclickthrough, fill, closeTooltip);
+	}
+
+	private static int DrawWindowActions(string id, Vector2 topRight, ReadOnlySpan<M3WindowAction> actions, ReadOnlySpan<TitleBarButton> titleButtons, M3WindowBrand? brand, float minimized, bool showClose, bool showPinned, bool showClickthrough, bool showMenu, out bool toggled, out bool closed, out bool unpinned, out bool menuClicked, out bool unclickthrough, Vector4? fill, string closeTooltip)
 	{
 		var s = M3.Scheme;
 		var scale = M3.Scale;
@@ -67,8 +96,10 @@ public static partial class M3Widgets
 		var buttonSize = IconButtonSize;
 
 		minimized = brand is null ? 0f : Math.Clamp(minimized, 0f, 1f);
-		var leading = brand is { } measured ? LeadingWidth(actions.Length, measured, minimized) : ActionsWidth(actions.Length);
-		var size = WindowActionsSize(leading, brand is null ? 1 : 2);
+		var totalLeading = actions.Length + titleButtons.Length;
+		var controls = (showPinned ? 1 : 0) + (showClickthrough ? 1 : 0) + (showMenu ? 1 : 0) + (brand is not null ? 1 : 0) + (showClose ? 1 : 0);
+		var leading = brand is { } measured ? LeadingWidth(totalLeading, measured, minimized) : ActionsWidth(totalLeading);
+		var size = WindowActionsSize(leading, controls);
 
 		var min = new Vector2(topRight.X - size.X, topRight.Y);
 		var drawList = ImGui.GetWindowDrawList();
@@ -97,6 +128,13 @@ public static partial class M3Widgets
 
 				actionX += buttonSize + gap;
 			}
+
+			for (var i = 0; i < titleButtons.Length; i++)
+			{
+				ImGui.SetCursorScreenPos(new Vector2(actionX, y));
+				DrawTitleBarButton(i, titleButtons[i], buttonSize, scale);
+				actionX += buttonSize + gap;
+			}
 		}
 
 		if (brand is { } shown && minimized > 0.5f)
@@ -108,7 +146,7 @@ public static partial class M3Widgets
 		ImGui.PopClipRect();
 		x += leading;
 
-		var dividerRoom = DividerRoom(leading);
+		var dividerRoom = controls > 0 ? DividerRoom(leading) : 0f;
 		if (dividerRoom > 0f)
 		{
 			x += dividerRoom;
@@ -117,24 +155,118 @@ public static partial class M3Widgets
 			x += dividerRoom;
 		}
 
+		unpinned = false;
+		if (showPinned)
+		{
+			ImGui.SetCursorScreenPos(new Vector2(x, y));
+			unpinned = IconButton("##unpin", FontAwesomeIcon.Thumbtack, M3Fork.T("Unpin window"), tint: s.Primary) && !showClickthrough;
+			x += buttonSize + gap;
+		}
+
+		unclickthrough = false;
+		if (showClickthrough)
+		{
+			var ctMin = new Vector2(x, y);
+			var ctMax = ctMin + new Vector2(buttonSize, buttonSize);
+			var mouse = ImGui.GetMousePos();
+			var touchPad = ImGui.GetStyle().TouchExtraPadding;
+			var overCt = mouse.X >= ctMin.X - touchPad.X
+				&& mouse.X <= ctMax.X + touchPad.X
+				&& mouse.Y >= ctMin.Y - touchPad.Y
+				&& mouse.Y <= ctMax.Y + touchPad.Y;
+			if (overCt)
+			{
+				ImGuiP.GetCurrentWindow().Flags &= ~ImGuiWindowFlags.NoInputs;
+				if (!ImGuiHelpers.CheckIsWindowOnMainViewport())
+				{
+					ImGui.GetWindowViewport().Flags &= ~ImGuiViewportFlags.NoInputs;
+				}
+			}
+
+			ImGui.SetCursorScreenPos(ctMin);
+			unclickthrough = IconButton("##disable_ct", FontAwesomeIcon.MousePointer, M3Fork.T("Disable clickthrough"), tint: s.Primary);
+			x += buttonSize + gap;
+		}
+
+		menuClicked = false;
+		if (showMenu)
+		{
+			ImGui.SetCursorScreenPos(new Vector2(x, y));
+			menuClicked = IconButton("##window_menu", FontAwesomeIcon.EllipsisV, M3Fork.T("Window options")) && !showClickthrough;
+			x += buttonSize + gap;
+		}
+
 		toggled = false;
 		if (brand is not null)
 		{
 			ImGui.SetCursorScreenPos(new Vector2(x, y));
-			toggled = CaretButton("##minimize", -MathF.PI * 0.5f * minimized, minimized < 0.5f ? M3Fork.T("Minimize") : M3Fork.T("Restore"));
+			toggled = CaretButton("##minimize", -MathF.PI * 0.5f * minimized, minimized < 0.5f ? M3Fork.T("Minimize") : M3Fork.T("Restore")) && !showClickthrough;
 			x += buttonSize + gap;
 		}
 
-		ImGui.SetCursorScreenPos(new Vector2(x, y));
-		closed = IconButton("##close", FontAwesomeIcon.Times, M3Fork.T(closeTooltip));
-		return result;
+		closed = false;
+		if (showClose)
+		{
+			ImGui.SetCursorScreenPos(new Vector2(x, y));
+			closed = IconButton("##close", FontAwesomeIcon.Times, M3Fork.T(closeTooltip)) && !showClickthrough;
+		}
+
+		return showClickthrough ? -1 : result;
+	}
+
+	internal static void DrawTitleBarButton(int index, TitleBarButton button, float buttonSize, float scale)
+	{
+		var s = M3.Scheme;
+		var size = new Vector2(buttonSize, buttonSize);
+		ImGui.PushID(index);
+		ImGui.InvisibleButton("##tb", size);
+		var hovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+		var held = ImGui.IsItemActive();
+		var min = ImGui.GetItemRectMin();
+		var max = ImGui.GetItemRectMax();
+		var center = (min + max) * 0.5f;
+		var drawList = ImGui.GetWindowDrawList();
+
+		if (hovered || held)
+		{
+			drawList.AddCircleFilled(center, buttonSize * 0.5f, M3.U32(s.OnSurfaceVariant, held ? M3.StatePressed : M3.StateHover), 32);
+		}
+
+		var offset = button.IconOffset * scale;
+		M3Draw.IconCentered(drawList, button.Icon, min + offset, max + offset, button.IconColor ?? s.OnSurfaceVariant);
+		M3Draw.FocusRing(min, max, buttonSize * 0.5f);
+
+		if (hovered)
+		{
+			ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+			button.ShowTooltip?.Invoke();
+		}
+
+		if (button.Click != null)
+		{
+			if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
+			{
+				button.Click(ImGuiMouseButton.Left);
+			}
+			else if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
+			{
+				button.Click(ImGuiMouseButton.Right);
+			}
+			else if (ImGui.IsItemClicked(ImGuiMouseButton.Middle))
+			{
+				button.Click(ImGuiMouseButton.Middle);
+			}
+		}
+
+		ImGui.PopID();
 	}
 
 	private static Vector2 WindowActionsSize(float leading, int controls)
 	{
 		var padding = WindowActionsPadding;
-		var width = (padding * 2f) + leading + (DividerRoom(leading) * 2f)
-			+ (IconButtonSize * controls) + (WindowActionsGap * (controls - 1));
+		var divider = controls > 0 ? DividerRoom(leading) * 2f : 0f;
+		var width = (padding * 2f) + leading + divider
+			+ (IconButtonSize * controls) + (WindowActionsGap * Math.Max(0, controls - 1));
 		return new Vector2(width, IconButtonSize + (padding * 2f));
 	}
 

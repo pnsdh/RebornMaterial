@@ -57,7 +57,7 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 		var origin = ImGui.GetCursorScreenPos();
 		var available = ImGui.GetContentRegionAvail();
 		using (var body = ImRaii.Child("##panel_body", -Vector2.One, false,
-			BodyScrolls ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
+			(BodyScrolls ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) | ClickthroughFlags))
 		{
 			if (body)
 			{
@@ -77,7 +77,7 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 					{
 						var minSize = (DefaultConstraints?.MinimumSize ?? new Vector2(180f, 100f)) * M3.Scale;
 						var maxConstraint = (DefaultConstraints?.MaximumSize ?? new Vector2(1200f, 1200f)) * M3.Scale;
-						var viewportMax = ImGui.GetMainViewport().WorkSize * 0.9f;
+						var viewportMax = ImGui.GetWindowViewport().WorkSize * 0.9f;
 						var maxW = MathF.Min(maxConstraint.X, viewportMax.X);
 						var maxH = MathF.Min(maxConstraint.Y, viewportMax.Y);
 						var pad = ImGui.GetStyle().WindowPadding;
@@ -118,8 +118,8 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 		var gap = M3.Space2;
 		var lineGap = 2f * M3.PaddingScale;
 
-		var shown = M3Widgets.WindowActionsThatFit(WindowActions.Length, Brand, width - logoSize - gap - (80f * scale), MinimumActions);
-		var pill = M3Widgets.WindowActionsSize(shown, Brand, 0f);
+		var shown = M3Widgets.WindowActionsThatFit(TotalWindowActionCount, Brand, width - logoSize - gap - (80f * scale), MinimumActions, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu);
+		var pill = M3Widgets.WindowActionsSize(shown, Brand, 0f, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu);
 
 		float titleHeight;
 		using (ImRaii.PushFont(M3.TitleMedium))
@@ -163,6 +163,7 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 		}
 
 		SetActionBar(shown, (height - pill.Y) * 0.5f);
+		HandleHeaderInteraction(origin, origin + new Vector2(width, height));
 		ImGui.Dummy(new Vector2(width, height));
 
 		var lineY = ImGui.GetCursorScreenPos().Y + M3.Space1;

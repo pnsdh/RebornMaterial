@@ -80,6 +80,9 @@ public static class M3Style
 		Color(ImGuiCol.TabUnfocused, M3.Alpha(s.SurfaceContainerLow, 0.90f));
 		Color(ImGuiCol.TabUnfocusedActive, M3.Alpha(s.SecondaryContainer, 0.70f));
 
+		Color(ImGuiCol.DockingPreview, M3.Alpha(s.Primary, 0.70f));
+		Color(ImGuiCol.DockingEmptyBg, s.SurfaceDim);
+
 		Color(ImGuiCol.PlotLines, s.Primary);
 		Color(ImGuiCol.PlotLinesHovered, s.PrimaryFixedDim);
 		Color(ImGuiCol.PlotHistogram, s.Tertiary);

@@ -141,13 +141,19 @@ public static class M3Draw
 		drawList.AddRectFilledMultiColor(min, max, topColor, topColor, bottomColor, bottomColor);
 	}
 
-	public static void WindowBackdrop(float rounding, float height = 200f)
+	public static void WindowBackdrop(float rounding, float height = 200f, float alpha = 1f)
 	{
+		alpha = Math.Clamp(alpha, 0f, 1f);
+		if (alpha <= 0f)
+		{
+			return;
+		}
+
 		var s = M3.Scheme;
 		var drawList = ImGui.GetWindowDrawList();
 		var windowPos = ImGui.GetWindowPos();
 		var windowSize = ImGui.GetWindowSize();
-		var top = M3.Alpha(s.SurfaceContainer, 0.65f);
+		var top = M3.Alpha(s.SurfaceContainer, 0.65f * alpha);
 		var max = new Vector2(windowPos.X + windowSize.X, windowPos.Y + MathF.Min(height * M3.Scale, windowSize.Y));
 		rounding = MathF.Min(rounding, (max.Y - windowPos.Y) * 0.5f);
 

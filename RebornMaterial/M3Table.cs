@@ -76,7 +76,7 @@ public static class M3Table
 			return;
 		}
 
-		M3Text.Draw("Columns", M3TextStyle.Label);
+		M3Text.Draw(M3Fork.T("Columns"), M3TextStyle.Label);
 		ImGui.Separator();
 		foreach (var (key, label) in columns)
 		{
@@ -90,7 +90,7 @@ public static class M3Table
 		if (hasHidden && resetAll != null)
 		{
 			ImGui.Separator();
-			if (ImGui.MenuItem("Show all columns"))
+			if (ImGui.MenuItem(M3Fork.T("Show all columns")))
 			{
 				resetAll();
 			}

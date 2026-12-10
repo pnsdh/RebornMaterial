@@ -4,14 +4,14 @@ namespace RebornMaterial;
 
 public static class M3TopAppBar
 {
-	public static Scope Begin(string title, string? subtitle, int actionCount, in M3WindowBrand brand, float trailingWidth = 0f, float? gap = null, int minimumActions = 0)
+	public static Scope Begin(string title, string? subtitle, int actionCount, in M3WindowBrand brand, float trailingWidth = 0f, float? gap = null, int minimumActions = 0, bool showClose = true, bool showPinned = false, bool showClickthrough = false, bool showMenu = false)
 	{
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var width = MathF.Max(64f * scale, ImGui.GetContentRegionAvail().X);
 
-		var shown = M3Widgets.WindowActionsThatFit(actionCount, brand, width - trailingWidth - (96f * scale), minimumActions);
-		var barSize = M3Widgets.WindowActionsSize(shown, brand, 0f);
+		var shown = M3Widgets.WindowActionsThatFit(actionCount, brand, width - trailingWidth - (96f * scale), minimumActions, showClose, showPinned, showClickthrough, showMenu);
+		var barSize = M3Widgets.WindowActionsSize(shown, brand, 0f, showClose, showPinned, showClickthrough, showMenu);
 		var textWidth = MathF.Max(32f * scale, width - barSize.X - trailingWidth - (12f * scale));
 		var padding = 4f * M3.PaddingScale;
 		var lineGap = 2f * M3.PaddingScale;
