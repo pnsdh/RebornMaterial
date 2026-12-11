@@ -153,6 +153,9 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 
 	protected virtual string SearchHint => M3Fork.T("Search");
 
+	// Fork: keeps the page scrollbar shown, so rows do not shift sideways when content grows past the window.
+	protected virtual bool AlwaysShowScrollbar => false;
+
 	protected virtual void OnSearchChanged(string text)
 	{
 	}
@@ -504,7 +507,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 
 		var scrolls = searching || page!.Scrolls;
 		using var content = ImRaii.Child(searching ? _searchContentId : ContentId(page!), -Vector2.One, false,
-			(scrolls ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) | ClickthroughFlags);
+			(scrolls ? (AlwaysShowScrollbar ? ImGuiWindowFlags.AlwaysVerticalScrollbar : ImGuiWindowFlags.None) : ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) | ClickthroughFlags);
 		if (!content)
 		{
 			return;

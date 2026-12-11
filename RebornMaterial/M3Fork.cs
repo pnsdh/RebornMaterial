@@ -18,9 +18,12 @@ namespace RebornMaterial;
 /// <item>the colour choices' custom swatch is drawn as a colour wheel, or ringed with hues, so it reads as the
 /// picker (<see cref="PickerSwatchMark"/>);</item>
 /// <item>the library's own strings go through <see cref="T"/>, so a plugin can translate them.</item>
+/// <item><see cref="M3ShellWindow"/> can keep its page scrollbar shown (<c>AlwaysShowScrollbar</c>), so rows do not shift
+/// sideways when the page grows long enough to scroll.</item>
 /// </list>
 /// A few upstream bugs are also fixed in place, marked <c>Fork:</c>: chart axis labels running into each other at
-/// the plot's edge, and a bare <c>null</c> among <see cref="ImFontPtr"/> values becoming a null-pointer font.
+/// the plot's edge, a bare <c>null</c> among <see cref="ImFontPtr"/> values becoming a null-pointer font, and a
+/// splitter snapping back to where it was right after a double-click reset it.
 /// </summary>
 public static class M3Fork
 {

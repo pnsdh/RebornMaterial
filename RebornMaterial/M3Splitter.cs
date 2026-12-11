@@ -51,6 +51,8 @@ public static class M3Splitter
 		if (hovered && float.IsFinite(resetRatio) && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
 		{
 			target = ClampFirst(length * Math.Clamp(resetRatio, 0f, 1f), length, minFirst, minSecond);
+			// Fork: re-grab at the reset spot, or the drag that follows this press snaps the handle back.
+			_grab.Set(key, mouseAxis - (originAxis + target));
 		}
 		else if (active)
 		{
