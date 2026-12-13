@@ -60,7 +60,7 @@ public static partial class M3Widgets
 		var clearWidth = hotkey.IsEmpty || listening || width < height * 2f ? 0f : height;
 
 		var clicked = DisabledButton("##hotkey", new Vector2(MathF.Max(1f, width - clearWidth), height), enabled);
-		var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 		var hovered = IsHovered(enabled);
 		var held = enabled && ImGui.IsItemActive();
 		var min = ImGui.GetItemRectMin();

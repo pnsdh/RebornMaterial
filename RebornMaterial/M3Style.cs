@@ -56,7 +56,7 @@ public static class M3Style
 
 		Color(ImGuiCol.CheckMark, s.Primary);
 		Color(ImGuiCol.SliderGrab, s.Primary);
-		Color(ImGuiCol.SliderGrabActive, s.PrimaryFixedDim);
+		Color(ImGuiCol.SliderGrabActive, M3.StateLayer(s.Primary, s.OnPrimary, true, true));
 
 		Color(ImGuiCol.Button, M3.Alpha(s.SecondaryContainer, 0.85f));
 		Color(ImGuiCol.ButtonHovered, M3.StateLayer(s.SecondaryContainer, s.OnSecondaryContainer, true, false));
@@ -84,7 +84,7 @@ public static class M3Style
 		Color(ImGuiCol.DockingEmptyBg, s.SurfaceDim);
 
 		Color(ImGuiCol.PlotLines, s.Primary);
-		Color(ImGuiCol.PlotLinesHovered, s.PrimaryFixedDim);
+		Color(ImGuiCol.PlotLinesHovered, M3.StateLayer(s.Primary, s.OnPrimary, true, false));
 		Color(ImGuiCol.PlotHistogram, s.Tertiary);
 		Color(ImGuiCol.PlotHistogramHovered, s.TertiaryContainer);
 

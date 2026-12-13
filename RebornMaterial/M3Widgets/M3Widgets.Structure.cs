@@ -70,13 +70,17 @@ public static partial class M3Widgets
 	public static void HelpMarker(string text, FontAwesomeIcon icon = FontAwesomeIcon.InfoCircle, Vector4? color = null)
 	{
 		var size = new Vector2(HelpMarkerWidth(icon), ImGui.GetFrameHeight());
-		ImGui.Dummy(size);
+		ImGui.PushID(text);
+		_ = ImGui.InvisibleButton("##help", size);
+		ImGui.PopID();
 		var min = ImGui.GetItemRectMin();
+		var focused = M3Tooltip.ItemFocused();
 		var hovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled);
 		var tone = color ?? M3.Scheme.OnSurfaceVariant;
 
-		M3Draw.IconCentered(ImGui.GetWindowDrawList(), icon, min, min + size, M3.Alpha(tone, (hovered ? 1f : 0.7f) * tone.W));
-		if (hovered)
+		M3Draw.IconCentered(ImGui.GetWindowDrawList(), icon, min, min + size, M3.Alpha(tone, (hovered || focused ? 1f : 0.7f) * tone.W));
+		M3Draw.FocusRing(min, min + size, size.X * 0.5f);
+		if (hovered || focused)
 		{
 			M3Tooltip.Show(text);
 		}

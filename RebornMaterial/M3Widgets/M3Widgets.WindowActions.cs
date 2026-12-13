@@ -34,8 +34,13 @@ public static partial class M3Widgets
 
 	public static Vector2 WindowActionsSize(int actionCount, in M3WindowBrand brand, float minimized, bool showClose, bool showPinned = false, bool showClickthrough = false, bool showMenu = false)
 	{
+		return WindowActionsSize(actionCount, 0, brand, minimized, showClose, showPinned, showClickthrough, showMenu);
+	}
+
+	public static Vector2 WindowActionsSize(int actionCount, int foldedActionCount, in M3WindowBrand brand, float minimized, bool showClose, bool showPinned = false, bool showClickthrough = false, bool showMenu = false)
+	{
 		var controls = (showPinned ? 1 : 0) + (showClickthrough ? 1 : 0) + (showMenu ? 1 : 0) + 1 + (showClose ? 1 : 0);
-		return WindowActionsSize(LeadingWidth(actionCount, brand, minimized), controls);
+		return WindowActionsSize(LeadingWidth(actionCount, brand, minimized), controls, FoldedWidth(foldedActionCount, minimized));
 	}
 
 	public static int WindowActionsThatFit(int actionCount, float available, int minimum = 0)
@@ -84,10 +89,20 @@ public static partial class M3Widgets
 
 	public static int WindowActions(string id, Vector2 topRight, ReadOnlySpan<M3WindowAction> actions, ReadOnlySpan<TitleBarButton> titleButtons, in M3WindowBrand brand, float minimized, bool showClose, bool showPinned, bool showClickthrough, bool showMenu, out bool toggled, out bool closed, out bool unpinned, out bool menuClicked, out bool unclickthrough, Vector4? fill = null, string closeTooltip = "Close")
 	{
-		return DrawWindowActions(id, topRight, actions, titleButtons, brand, minimized, showClose, showPinned, showClickthrough, showMenu, out toggled, out closed, out unpinned, out menuClicked, out unclickthrough, fill, closeTooltip);
+		return DrawWindowActions(id, topRight, actions, titleButtons, default, brand, minimized, showClose, showPinned, showClickthrough, showMenu, out toggled, out closed, out unpinned, out menuClicked, out unclickthrough, out _, fill, closeTooltip);
+	}
+
+	public static int WindowActions(string id, Vector2 topRight, ReadOnlySpan<M3WindowAction> actions, ReadOnlySpan<TitleBarButton> titleButtons, ReadOnlySpan<M3WindowAction> foldedActions, in M3WindowBrand brand, float minimized, bool showClose, bool showPinned, bool showClickthrough, bool showMenu, out bool toggled, out bool closed, out bool unpinned, out bool menuClicked, out bool unclickthrough, out int foldedPressed, Vector4? fill = null, string closeTooltip = "Close")
+	{
+		return DrawWindowActions(id, topRight, actions, titleButtons, foldedActions, brand, minimized, showClose, showPinned, showClickthrough, showMenu, out toggled, out closed, out unpinned, out menuClicked, out unclickthrough, out foldedPressed, fill, closeTooltip);
 	}
 
 	private static int DrawWindowActions(string id, Vector2 topRight, ReadOnlySpan<M3WindowAction> actions, ReadOnlySpan<TitleBarButton> titleButtons, M3WindowBrand? brand, float minimized, bool showClose, bool showPinned, bool showClickthrough, bool showMenu, out bool toggled, out bool closed, out bool unpinned, out bool menuClicked, out bool unclickthrough, Vector4? fill, string closeTooltip)
+	{
+		return DrawWindowActions(id, topRight, actions, titleButtons, default, brand, minimized, showClose, showPinned, showClickthrough, showMenu, out toggled, out closed, out unpinned, out menuClicked, out unclickthrough, out _, fill, closeTooltip);
+	}
+
+	private static int DrawWindowActions(string id, Vector2 topRight, ReadOnlySpan<M3WindowAction> actions, ReadOnlySpan<TitleBarButton> titleButtons, ReadOnlySpan<M3WindowAction> foldedActions, M3WindowBrand? brand, float minimized, bool showClose, bool showPinned, bool showClickthrough, bool showMenu, out bool toggled, out bool closed, out bool unpinned, out bool menuClicked, out bool unclickthrough, out int foldedPressed, Vector4? fill, string closeTooltip)
 	{
 		var s = M3.Scheme;
 		var scale = M3.Scale;
@@ -99,7 +114,8 @@ public static partial class M3Widgets
 		var totalLeading = actions.Length + titleButtons.Length;
 		var controls = (showPinned ? 1 : 0) + (showClickthrough ? 1 : 0) + (showMenu ? 1 : 0) + (brand is not null ? 1 : 0) + (showClose ? 1 : 0);
 		var leading = brand is { } measured ? LeadingWidth(totalLeading, measured, minimized) : ActionsWidth(totalLeading);
-		var size = WindowActionsSize(leading, controls);
+		var foldedWidth = FoldedWidth(foldedActions.Length, minimized);
+		var size = WindowActionsSize(leading, controls, foldedWidth);
 
 		var min = new Vector2(topRight.X - size.X, topRight.Y);
 		var drawList = ImGui.GetWindowDrawList();
@@ -153,6 +169,32 @@ public static partial class M3Widgets
 			drawList.AddLine(new Vector2(x, y + (8f * scale)), new Vector2(x, y + buttonSize - (8f * scale)),
 				M3.U32(s.OutlineVariant, 0.9f * dividerRoom / WindowActionsDividerGap), 1f * scale);
 			x += dividerRoom;
+		}
+
+		foldedPressed = -1;
+		if (foldedWidth > 0f)
+		{
+			ImGui.PushClipRect(new Vector2(x, y - clipPad), new Vector2(x + foldedWidth, y + buttonSize + clipPad), true);
+			var foldedAlpha = Math.Clamp((minimized * 2f) - 1f, 0f, 1f);
+			if (foldedAlpha > 0f)
+			{
+				using var alpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * foldedAlpha);
+				var foldedX = x;
+				for (var i = 0; i < foldedActions.Length; i++)
+				{
+					var action = foldedActions[i];
+					ImGui.SetCursorScreenPos(new Vector2(foldedX, y));
+					if (IconButton(action.Id, action.Icon, action.Tooltip) && !showClickthrough)
+					{
+						foldedPressed = i;
+					}
+
+					foldedX += buttonSize + gap;
+				}
+			}
+
+			ImGui.PopClipRect();
+			x += foldedWidth;
 		}
 
 		unpinned = false;
@@ -261,13 +303,18 @@ public static partial class M3Widgets
 		ImGui.PopID();
 	}
 
-	private static Vector2 WindowActionsSize(float leading, int controls)
+	private static Vector2 WindowActionsSize(float leading, int controls, float folded = 0f)
 	{
 		var padding = WindowActionsPadding;
 		var divider = controls > 0 ? DividerRoom(leading) * 2f : 0f;
-		var width = (padding * 2f) + leading + divider
+		var width = (padding * 2f) + leading + divider + folded
 			+ (IconButtonSize * controls) + (WindowActionsGap * Math.Max(0, controls - 1));
 		return new Vector2(width, IconButtonSize + (padding * 2f));
+	}
+
+	private static float FoldedWidth(int count, float minimized)
+	{
+		return count <= 0 ? 0f : (IconButtonSize + WindowActionsGap) * count * Math.Clamp(minimized, 0f, 1f);
 	}
 
 	private static float DividerRoom(float leading)

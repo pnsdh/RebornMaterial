@@ -13,21 +13,41 @@ public enum M3ButtonStyle
 	Text,
 
 	Danger,
+
+	Elevated,
+}
+
+public enum M3ButtonSize
+{
+	Small,
+
+	ExtraSmall,
 }
 
 public static partial class M3Widgets
 {
 	public static float ButtonHeight => M3.FitText(40f, 8f);
 
+	public static float ButtonHeightFor(M3ButtonSize size)
+	{
+		return size == M3ButtonSize.ExtraSmall ? M3.FitText(32f, 4f) : ButtonHeight;
+	}
+
 	public static float ButtonWidth(FontAwesomeIcon icon, string label, IDalamudTextureWrap? texture = null)
 	{
+		return ButtonWidth(icon, label, M3ButtonSize.Small, texture);
+	}
+
+	public static float ButtonWidth(FontAwesomeIcon icon, string label, M3ButtonSize size, IDalamudTextureWrap? texture = null)
+	{
 		var scale = M3.Scale;
-		var width = 24f * scale * 2f;
+		var compact = size == M3ButtonSize.ExtraSmall;
+		var width = (compact ? 12f : 24f) * scale * 2f;
 		var iconWidth = IconSlotWidth(icon, texture);
 		var hasLabel = !string.IsNullOrEmpty(label);
 		if (iconWidth > 0f)
 		{
-			width += iconWidth + (hasLabel ? 8f * scale : 0f);
+			width += iconWidth + (hasLabel ? (compact ? 4f : 8f) * scale : 0f);
 		}
 
 		if (hasLabel)
@@ -35,7 +55,7 @@ public static partial class M3Widgets
 			width += ImGui.CalcTextSize(label).X;
 		}
 
-		return MathF.Max(width, 64f * scale);
+		return MathF.Max(width, (compact ? 32f : 64f) * scale);
 	}
 
 	private static (Vector4 Container, Vector4 Content, Vector4? Outline) ButtonColors(M3ButtonStyle style, Vector4? accent)
@@ -51,6 +71,7 @@ public static partial class M3Widgets
 				M3ButtonStyle.Filled => (roles.Color, roles.OnColor, null),
 				M3ButtonStyle.Tonal => (roles.Container, roles.OnContainer, null),
 				M3ButtonStyle.Outlined => (clear, roles.Color, M3.Alpha(roles.Color, 0.7f)),
+				M3ButtonStyle.Elevated => (s.SurfaceContainerLow, roles.Color, null),
 				_ => (clear, roles.Color, null),
 			};
 		}
@@ -61,21 +82,22 @@ public static partial class M3Widgets
 			M3ButtonStyle.Tonal => (s.SecondaryContainer, s.OnSecondaryContainer, null),
 			M3ButtonStyle.Outlined => (clear, s.Primary, s.Outline),
 			M3ButtonStyle.Danger => (s.ErrorContainer, s.OnErrorContainer, null),
+			M3ButtonStyle.Elevated => (s.SurfaceContainerLow, s.Primary, null),
 			_ => (clear, s.Primary, null),
 		};
 	}
 
-	public static bool Button(string id, string label, M3ButtonStyle style = M3ButtonStyle.Tonal, FontAwesomeIcon icon = FontAwesomeIcon.None, float? width = null, bool enabled = true, string? tooltip = null, Vector4? accent = null, IDalamudTextureWrap? texture = null)
+	public static bool Button(string id, string label, M3ButtonStyle style = M3ButtonStyle.Tonal, FontAwesomeIcon icon = FontAwesomeIcon.None, float? width = null, bool enabled = true, string? tooltip = null, Vector4? accent = null, IDalamudTextureWrap? texture = null, M3ButtonSize size = M3ButtonSize.Small)
 	{
 		var s = M3.Scheme;
 		var scale = M3.Scale;
-		var height = ButtonHeight;
+		var height = ButtonHeightFor(size);
 
-		var requested = width ?? ButtonWidth(icon, label, texture);
-		var size = new Vector2(requested <= 0f ? 1f : requested, height);
+		var requested = width ?? ButtonWidth(icon, label, size, texture);
+		var extent = new Vector2(requested <= 0f ? 1f : requested, height);
 
-		var pressed = DisabledButton(id, size, enabled);
-		var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+		var pressed = DisabledButton(id, extent, enabled);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 		var hovered = IsHovered(enabled);
 		var held = enabled && ImGui.IsItemActive();
 		var min = ImGui.GetItemRectMin();
@@ -98,10 +120,15 @@ public static partial class M3Widgets
 				: M3.Alpha(content, held ? M3.StatePressed : M3.StateHover);
 		}
 
+		if (style == M3ButtonStyle.Elevated && enabled)
+		{
+			M3Draw.Elevation(drawList, min, max, rounding, hovered ? M3Elevation.Level2 : M3Elevation.Level1);
+		}
+
 		M3Draw.Container(drawList, min, max, container, rounding, outline, 1f);
 
 		var iconWidth = IconSlotWidth(icon, texture);
-		var gap = iconWidth <= 0f || string.IsNullOrEmpty(label) ? 0f : 8f * scale;
+		var gap = iconWidth <= 0f || string.IsNullOrEmpty(label) ? 0f : (size == M3ButtonSize.ExtraSmall ? 4f : 8f) * scale;
 		var textSize = string.IsNullOrEmpty(label) ? Vector2.Zero : ImGui.CalcTextSize(label);
 		var contentWidth = iconWidth + gap + textSize.X;
 
@@ -142,9 +169,9 @@ public static partial class M3Widgets
 		_holdProgress.Clear();
 	}
 
-	public static bool HoldButton(string id, string label, float seconds = 1f, M3ButtonStyle style = M3ButtonStyle.Danger, FontAwesomeIcon icon = FontAwesomeIcon.None, float? width = null, bool enabled = true, string? tooltip = null)
+	public static bool HoldButton(string id, string label, float seconds = 1f, M3ButtonStyle style = M3ButtonStyle.Danger, FontAwesomeIcon icon = FontAwesomeIcon.None, float? width = null, bool enabled = true, string? tooltip = null, M3ButtonSize size = M3ButtonSize.Small)
 	{
-		_ = Button(id, label, style, icon, width, enabled, tooltip ?? (enabled ? M3Fork.T("Hold to confirm") : null));
+		_ = Button(id, label, style, icon, width, enabled, tooltip ?? (enabled ? M3Fork.T("Hold to confirm") : null), size: size);
 		var key = ImGuiP.GetItemID();
 		var active = enabled && ImGui.IsItemActive();
 
@@ -195,6 +222,11 @@ public static partial class M3Widgets
 
 	public static float IconButtonSize => 36f * M3.Scale;
 
+	public static float IconButtonSizeFor(M3ButtonSize size)
+	{
+		return size == M3ButtonSize.ExtraSmall ? 28f * M3.Scale : IconButtonSize;
+	}
+
 	public static bool IconButton(string id, FontAwesomeIcon icon, string? tooltip = null, M3ButtonStyle style = M3ButtonStyle.Text, Vector4? tint = null, float? diameter = null, bool enabled = true)
 	{
 		var s = M3.Scheme;
@@ -202,7 +234,7 @@ public static partial class M3Widgets
 		var size = Vector2.One * (extent <= 0f ? 1f : extent);
 
 		var pressed = DisabledButton(id, size, enabled);
-		var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 		var hovered = IsHovered(enabled);
 		var held = enabled && ImGui.IsItemActive();
 		var min = ImGui.GetItemRectMin();
@@ -214,6 +246,7 @@ public static partial class M3Widgets
 			M3ButtonStyle.Filled => (s.Primary, s.OnPrimary),
 			M3ButtonStyle.Tonal => (s.SecondaryContainer, s.OnSecondaryContainer),
 			M3ButtonStyle.Danger => (s.ErrorContainer, s.OnErrorContainer),
+			M3ButtonStyle.Elevated => (s.SurfaceContainerLow, s.Primary),
 			_ => (M3.Alpha(s.Surface, 0f), s.OnSurfaceVariant),
 		};
 
@@ -280,7 +313,7 @@ public static partial class M3Widgets
 			selected = !selected;
 		}
 
-		var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 		var hovered = IsHovered(enabled);
 		var held = enabled && ImGui.IsItemActive();
 		var min = ImGui.GetItemRectMin();

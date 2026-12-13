@@ -27,14 +27,11 @@ namespace RebornMaterial;
 /// </summary>
 public static class M3Fork
 {
-	// Type scale, as ratios of Dalamud's default font size (before the text size setting): upstream's pixel sizes
-	// over the 16px default font they were tuned for. Sizes below body text stay closer to it than upstream's 11px
-	// labels: Hangul gets hard to read quickly.
-	internal const float HeadlineSmallRatio = 22f / 16f;
-	internal const float TitleLargeRatio = 19f / 16f;
-	internal const float TitleMediumRatio = 16f / 16f;
-	internal const float BodySmallRatio = 0.95f;
-	internal const float LabelSmallRatio = 0.85f;
+	// Type scale: upstream's pixel sizes over the 16px default font they were tuned for, as ratios of Dalamud's
+	// default font size (before the text size setting). Nothing goes below SmallestTextRatio: Hangul smaller than
+	// upstream's 12-14px labels gets hard to read quickly.
+	private const float UpstreamBodyPx = 16f;
+	private const float SmallestTextRatio = 0.85f;
 
 	private const int IconFontCapacity = 4;
 
@@ -55,10 +52,10 @@ public static class M3Fork
 	/// </summary>
 	public static Func<string, string>? Localize { get; set; }
 
-	/// <summary>Pixel size of a type scale <paramref name="ratio"/>, before the text size setting.</summary>
-	internal static float Px(float ratio)
+	/// <summary>Pixel size, before the text size setting, of the type scale step upstream sets at <paramref name="upstreamPx"/>.</summary>
+	internal static float TypeScalePx(float upstreamPx)
 	{
-		return M3.PluginInterface.UiBuilder.FontDefaultSizePx * ratio;
+		return M3.PluginInterface.UiBuilder.FontDefaultSizePx * MathF.Max(upstreamPx / UpstreamBodyPx, SmallestTextRatio);
 	}
 
 	/// <summary>
@@ -119,10 +116,6 @@ public static class M3Fork
 		return effective > KrnAxisMaxPx && !IsKrnAxis(effective) ? KrnAxisMaxPx / atlasScale : px;
 	}
 
-	/// <summary>Secondary prose meant to be read, in the default font a little smaller than body text. The library
-	/// itself doesn't use it (setting rows keep upstream's label small); it's for a plugin's own text.</summary>
-	public static ImFontPtr BodySmall => M3Fonts.GetDefaultFont(BodySmallRatio * M3.TextScale);
-
 	/// <summary>
 	/// Width of a column of icons, at least <paramref name="minimum"/>: Font Awesome's fixed width (1.25 em) at the
 	/// icon size. Glyphs differ in width, more visibly once they follow the text size, so text placed after each
@@ -174,8 +167,8 @@ public static class M3Fork
 		_ = M3.HeadlineSmall;
 		_ = M3.TitleLarge;
 		_ = M3.TitleMedium;
+		_ = M3.TitleSmall;
 		_ = M3.Body;
-		_ = BodySmall;
 		_ = M3.LabelSmall;
 		_ = IconFont;
 	}

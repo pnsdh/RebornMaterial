@@ -76,6 +76,31 @@ public static partial class M3Widgets
 
 	public static bool TextField(string id, string label, ref string text, float width, int maxLength = 256, string? supporting = null, bool error = false, FontAwesomeIcon leadingIcon = FontAwesomeIcon.None, ImGuiInputTextFlags flags = ImGuiInputTextFlags.None, bool enabled = true)
 	{
+		return TextField(id, label, ref text, width, new M3TextFieldOptions
+		{
+			MaxLength = maxLength,
+			Supporting = supporting,
+			Error = error,
+			LeadingIcon = leadingIcon,
+			Flags = flags,
+			Enabled = enabled,
+		}, out _);
+	}
+
+	public static bool TextField(string id, string label, ref string text, float width, in M3TextFieldOptions options)
+	{
+		return TextField(id, label, ref text, width, options, out _);
+	}
+
+	public static bool TextField(string id, string label, ref string text, float width, in M3TextFieldOptions options, out bool trailingPressed)
+	{
+		trailingPressed = false;
+		var maxLength = Math.Max(1, options.MaxLength);
+		var supporting = options.Supporting;
+		var error = options.Error;
+		var leadingIcon = options.LeadingIcon;
+		var enabled = options.Enabled;
+		var flags = options.Flags | (options.Password ? ImGuiInputTextFlags.Password : ImGuiInputTextFlags.None);
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var height = TextFieldHeight;
@@ -107,8 +132,25 @@ public static partial class M3Widgets
 			textLeft += iconSize.X + (12f * scale);
 		}
 
-		var trailingWidth = error ? M3Draw.MeasureIcon(FontAwesomeIcon.ExclamationCircle).X + (12f * scale) : 0f;
+		var key = ImGui.GetID(id);
+		var revealed = options.Password && _revealedFields.TryGet(key, out var shown) && shown;
+		if (revealed)
+		{
+			flags &= ~ImGuiInputTextFlags.Password;
+		}
+
+		var actionSize = 26f * scale;
+		var showClear = options.Clearable && !string.IsNullOrEmpty(text);
+		var trailingIcon = options.Password ? (revealed ? FontAwesomeIcon.EyeSlash : FontAwesomeIcon.Eye) : options.TrailingIcon;
+		var actions = (showClear ? 1 : 0) + (trailingIcon != FontAwesomeIcon.None ? 1 : 0);
+		var trailingWidth = (error ? M3Draw.MeasureIcon(FontAwesomeIcon.ExclamationCircle).X + (12f * scale) : 0f) + (actions * (actionSize + (4f * scale)));
 		var textRight = max.X - paddingX - trailingWidth;
+
+		var prefixWidth = string.IsNullOrEmpty(options.Prefix) ? 0f : ImGui.CalcTextSize(options.Prefix).X + (4f * scale);
+		var suffixWidth = string.IsNullOrEmpty(options.Suffix) ? 0f : ImGui.CalcTextSize(options.Suffix).X + (4f * scale);
+		var prefixLeft = textLeft;
+		textLeft += prefixWidth;
+		textRight -= suffixWidth;
 
 		var inputLeft = textLeft - framePadding;
 		ImGui.SetCursorScreenPos(new Vector2(inputLeft, min.Y + ((height - ImGui.GetFrameHeight()) * 0.5f)));
@@ -157,19 +199,167 @@ public static partial class M3Widgets
 			drawList.PopClipRect();
 		}
 
+		var affixY = min.Y + ((height - bodyFontSize) * 0.5f);
+		if (focused || !string.IsNullOrEmpty(text))
+		{
+			if (prefixWidth > 0f)
+			{
+				drawList.AddText(new Vector2(prefixLeft, affixY), M3.U32(s.OnSurfaceVariant, dim), options.Prefix);
+			}
+
+			if (suffixWidth > 0f)
+			{
+				drawList.AddText(new Vector2(textRight + (4f * scale), affixY), M3.U32(s.OnSurfaceVariant, dim), options.Suffix);
+			}
+		}
+
+		var actionX = max.X - paddingX + (8f * scale);
 		if (error)
 		{
 			var iconSize = M3Draw.MeasureIcon(FontAwesomeIcon.ExclamationCircle);
+			actionX -= iconSize.X + (8f * scale);
 			M3Draw.Icon(drawList, FontAwesomeIcon.ExclamationCircle,
-				new Vector2(max.X - paddingX - iconSize.X, min.Y + ((height - iconSize.Y) * 0.5f)), M3.Alpha(s.Error, dim));
+				new Vector2(actionX, min.Y + ((height - iconSize.Y) * 0.5f)), M3.Alpha(s.Error, dim));
+			actionX -= 4f * scale;
+		}
+
+		using (ImRaii.PushId(id))
+		{
+			if (trailingIcon != FontAwesomeIcon.None)
+			{
+				actionX -= actionSize + (4f * scale);
+				ImGui.SetCursorScreenPos(new Vector2(actionX, min.Y + ((height - actionSize) * 0.5f)));
+				var tip = options.Password ? (revealed ? M3Fork.T("Hide") : M3Fork.T("Show")) : options.TrailingTooltip;
+				if (IconButton("##trailing", trailingIcon, tip, diameter: actionSize, enabled: enabled))
+				{
+					if (options.Password)
+					{
+						_revealedFields.Set(key, !revealed);
+					}
+					else
+					{
+						trailingPressed = true;
+					}
+				}
+			}
+
+			if (showClear)
+			{
+				actionX -= actionSize + (4f * scale);
+				ImGui.SetCursorScreenPos(new Vector2(actionX, min.Y + ((height - actionSize) * 0.5f)));
+				if (IconButton("##clear", FontAwesomeIcon.TimesCircle, M3Fork.T("Clear"), diameter: actionSize, enabled: enabled))
+				{
+					text = string.Empty;
+					changed = true;
+				}
+			}
 		}
 
 		var bottom = max.Y;
-		if (!string.IsNullOrEmpty(supporting))
+		var counter = options.ShowCounter ? $"{text.Length}/{maxLength}" : null;
+		if (!string.IsNullOrEmpty(supporting) || counter != null)
 		{
 			using var font = ImRaii.PushFont(M3.LabelSmall);
-			bottom = M3Draw.WrappedText(supporting, new Vector2(min.X + paddingX, max.Y + (4f * scale)),
-				MathF.Max(32f * scale, width - (paddingX * 2f)), error ? M3.Alpha(s.Error, dim) : M3.Alpha(s.OnSurfaceVariant, 0.9f * dim));
+			var supportColor = error ? M3.Alpha(s.Error, dim) : M3.Alpha(s.OnSurfaceVariant, 0.9f * dim);
+			var counterWidth = counter == null ? 0f : ImGui.CalcTextSize(counter).X + (16f * scale);
+			if (counter != null)
+			{
+				drawList.AddText(new Vector2(max.X - paddingX - (counterWidth - (16f * scale)), max.Y + (4f * scale)), M3.U32(supportColor), counter);
+				bottom = MathF.Max(bottom, max.Y + (4f * scale) + ImGui.GetTextLineHeight());
+			}
+
+			if (!string.IsNullOrEmpty(supporting))
+			{
+				bottom = MathF.Max(bottom, M3Draw.WrappedText(supporting, new Vector2(min.X + paddingX, max.Y + (4f * scale)),
+					MathF.Max(32f * scale, width - (paddingX * 2f) - counterWidth), supportColor));
+			}
+		}
+
+		ImGui.SetCursorScreenPos(origin);
+		ImGui.Dummy(new Vector2(width, bottom - origin.Y));
+		return changed;
+	}
+
+	private static readonly M3FrameCache<bool> _revealedFields = new(32);
+
+	private static void ResetTextFields()
+	{
+		_revealedFields.Clear();
+	}
+
+	public static bool TextArea(string id, string label, ref string text, Vector2 size, int maxLength = 2048, string? supporting = null, bool error = false, bool enabled = true, bool showCounter = false)
+	{
+		var s = M3.Scheme;
+		var scale = M3.Scale;
+		var width = size.X > 0f ? size.X : MathF.Max(32f * scale, ImGui.GetContentRegionAvail().X);
+		var height = MathF.Max(size.Y, (ImGui.GetTextLineHeight() * 3f) + (24f * scale));
+		var paddingX = 16f * scale;
+
+		float smallFontSize;
+		using (ImRaii.PushFont(M3.LabelSmall))
+		{
+			smallFontSize = ImGui.GetFontSize();
+		}
+
+		var hasLabel = !string.IsNullOrEmpty(label);
+		var origin = ImGui.GetCursorScreenPos();
+		var min = origin + new Vector2(0f, hasLabel ? smallFontSize * 0.5f : 0f);
+		var max = min + new Vector2(width, height);
+		var drawList = ImGui.GetWindowDrawList();
+		var effectivelyEnabled = enabled && (ImGuiP.GetItemFlags() & ImGuiItemFlags.Disabled) == 0;
+		var hovered = effectivelyEnabled && M3Draw.MouseOver(min, max);
+		var dim = enabled ? 1f : M3.DisabledContent;
+
+		ImGui.SetCursorScreenPos(new Vector2(min.X + paddingX - ImGui.GetStyle().FramePadding.X, min.Y + (10f * scale)));
+		bool changed;
+		using (ImRaii.Disabled(!enabled))
+		using (PushClearFrame())
+		{
+			changed = ImGui.InputTextMultiline(id, ref text, Math.Max(1, maxLength),
+				new Vector2(MathF.Max(24f * scale, width - (paddingX * 2f) + (ImGui.GetStyle().FramePadding.X * 2f)), MathF.Max(8f * scale, height - (16f * scale))));
+		}
+
+		var focused = ImGui.IsItemActive();
+		if (focused)
+		{
+			M3.CaptureEscape();
+		}
+
+		var accent = M3.Alpha(error ? s.Error : focused ? s.Primary : hovered ? s.OnSurface : s.Outline, dim);
+		var rounding = M3.ShapeExtraSmall;
+		var labelWidth = 0f;
+		if (hasLabel)
+		{
+			using var font = ImRaii.PushFont(M3.LabelSmall);
+			labelWidth = ImGui.CalcTextSize(label).X;
+		}
+
+		var notchStart = min.X + paddingX - (4f * scale);
+		OutlineWithNotch(drawList, min, max, rounding, notchStart, hasLabel ? notchStart + labelWidth + (8f * scale) : notchStart, M3.U32(accent), (focused || error ? 2f : 1f) * scale);
+		if (hasLabel)
+		{
+			using var font = ImRaii.PushFont(M3.LabelSmall);
+			drawList.AddText(new Vector2(min.X + paddingX, min.Y - (smallFontSize * 0.5f)), M3.U32(error ? s.Error : focused ? s.Primary : s.OnSurfaceVariant, dim), label);
+		}
+
+		var bottom = max.Y;
+		var counter = showCounter ? $"{text.Length}/{maxLength}" : null;
+		if (!string.IsNullOrEmpty(supporting) || counter != null)
+		{
+			using var font = ImRaii.PushFont(M3.LabelSmall);
+			var supportColor = error ? M3.Alpha(s.Error, dim) : M3.Alpha(s.OnSurfaceVariant, 0.9f * dim);
+			var counterWidth = counter == null ? 0f : ImGui.CalcTextSize(counter).X + (16f * scale);
+			if (counter != null)
+			{
+				drawList.AddText(new Vector2(max.X - paddingX - (counterWidth - (16f * scale)), max.Y + (4f * scale)), M3.U32(supportColor), counter);
+				bottom = MathF.Max(bottom, max.Y + (4f * scale) + ImGui.GetTextLineHeight());
+			}
+
+			if (!string.IsNullOrEmpty(supporting))
+			{
+				bottom = MathF.Max(bottom, M3Draw.WrappedText(supporting, new Vector2(min.X + paddingX, max.Y + (4f * scale)),
+					MathF.Max(32f * scale, width - (paddingX * 2f) - counterWidth), supportColor));
+			}
 		}
 
 		ImGui.SetCursorScreenPos(origin);
@@ -193,4 +383,33 @@ public static partial class M3Widgets
 		drawList.PathLineTo(new Vector2(notchStart, min.Y));
 		drawList.PathStroke(color, ImDrawFlags.None, thickness);
 	}
+}
+
+public readonly record struct M3TextFieldOptions()
+{
+	public int MaxLength { get; init; } = 256;
+
+	public string? Supporting { get; init; }
+
+	public bool Error { get; init; }
+
+	public FontAwesomeIcon LeadingIcon { get; init; } = FontAwesomeIcon.None;
+
+	public ImGuiInputTextFlags Flags { get; init; } = ImGuiInputTextFlags.None;
+
+	public bool Enabled { get; init; } = true;
+
+	public string? Prefix { get; init; }
+
+	public string? Suffix { get; init; }
+
+	public FontAwesomeIcon TrailingIcon { get; init; } = FontAwesomeIcon.None;
+
+	public string? TrailingTooltip { get; init; }
+
+	public bool Clearable { get; init; }
+
+	public bool ShowCounter { get; init; }
+
+	public bool Password { get; init; }
 }

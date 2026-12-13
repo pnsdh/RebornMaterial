@@ -433,12 +433,15 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 		{
 			var textX = tileMin.X + size + M3.Space2;
 			var textWidth = MathF.Max(1f, origin.X + width - textX - M3.Space1);
-			float titleHeight, versionHeight;
-			string title, version;
-			using (ImRaii.PushFont(M3.TitleMedium))
+			var titleFont = M3.TitleMedium;
+			float titleSize, titleHeight, versionHeight;
+			string version;
+			using (ImRaii.PushFont(titleFont))
 			{
-				title = M3Navigation.Truncate(_title, textWidth);
-				titleHeight = ImGui.CalcTextSize(title).Y;
+				var measured = ImGui.CalcTextSize(_title);
+				var fit = measured.X > textWidth ? textWidth / measured.X : 1f;
+				titleSize = ImGui.GetFontSize() * fit;
+				titleHeight = measured.Y * fit;
 			}
 
 			using (ImRaii.PushFont(M3.LabelSmall))
@@ -448,10 +451,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 			}
 
 			var top = tileMin.Y + ((size - titleHeight - versionHeight - (2f * Scale)) * 0.5f);
-			using (ImRaii.PushFont(M3.TitleMedium))
-			{
-				drawList.AddText(new Vector2(textX, top), M3.U32(s.OnSurface), title);
-			}
+			drawList.AddText(titleFont, titleSize, new Vector2(textX, top), M3.U32(s.OnSurface), _title);
 
 			if (version.Length > 0)
 			{

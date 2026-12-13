@@ -14,9 +14,39 @@ public static class M3Tooltip
 
 	public static void Hovered(string? text)
 	{
-		if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+		if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled) || ItemFocused())
 		{
 			Show(text);
+		}
+	}
+
+	public static bool ItemFocused()
+	{
+		return ImGui.IsItemFocused() && ImGui.GetIO().NavVisible && !ImGui.IsAnyItemActive();
+	}
+
+	public static void ShowRich(string? title, string text)
+	{
+		if (string.IsNullOrEmpty(text))
+		{
+			return;
+		}
+
+		_shownFrame = ImGui.GetFrameCount();
+		using var tooltip = ImRaii.Tooltip();
+		using var font = ImRaii.PushFont(M3.IsInitialized ? M3.Body : default, M3.IsInitialized);
+		using var wrap = ImRaii.TextWrapPos(ImGui.GetFontSize() * WrapEms);
+		if (!string.IsNullOrEmpty(title))
+		{
+			using (ImRaii.PushFont(M3.TitleSmall))
+			{
+				ImGui.TextUnformatted(title);
+			}
+		}
+
+		using (ImRaii.PushColor(ImGuiCol.Text, M3.Scheme.OnSurfaceVariant))
+		{
+			ImGui.TextUnformatted(text);
 		}
 	}
 

@@ -28,6 +28,18 @@ public interface IM3Settings
 
 	bool UiDescriptionTooltips => false;
 
+	bool UiCompactLayout
+	{
+		get => false;
+		set { }
+	}
+
+	bool UiInlineDescriptions
+	{
+		get => !UiDescriptionTooltips;
+		set { }
+	}
+
 	bool UiLightTheme
 	{
 		get => false;
@@ -50,6 +62,14 @@ public sealed class M3Settings : IM3Settings
 	public bool UiIconSidebar { get; set; }
 
 	public bool UiDescriptionTooltips { get; set; }
+
+	public bool UiCompactLayout { get; set; }
+
+	public bool UiInlineDescriptions
+	{
+		get => !UiDescriptionTooltips;
+		set => UiDescriptionTooltips = !value;
+	}
 
 	public bool UiLightTheme { get; set; }
 }

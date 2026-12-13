@@ -22,7 +22,7 @@ public static partial class M3Widgets
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var pressed = DisabledButton(id, new Vector2(size), enabled);
-		var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 		var hovered = IsHovered(enabled);
 		var held = enabled && ImGui.IsItemActive();
 		var min = ImGui.GetItemRectMin();

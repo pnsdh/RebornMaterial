@@ -67,7 +67,7 @@ public static partial class M3Widgets
 			ImGui.PushID(i);
 			var pressed = DisabledButton("##choice", new Vector2(diameter), enabled);
 			ImGui.PopID();
-			var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+			var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 			var hovered = IsHovered(enabled);
 			var held = enabled && ImGui.IsItemActive();
 			var min = ImGui.GetItemRectMin();

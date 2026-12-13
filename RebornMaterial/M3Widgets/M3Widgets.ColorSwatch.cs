@@ -24,7 +24,7 @@ public static partial class M3Widgets
 
 		using var idScope = ImRaii.PushId(id);
 		var clicked = DisabledButton("##swatch", Vector2.One * diameter, enabled);
-		var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 		var hovered = IsHovered(enabled);
 		var min = ImGui.GetItemRectMin();
 		var center = min + (Vector2.One * radius);

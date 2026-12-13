@@ -228,5 +228,6 @@ public static partial class M3Widgets
 		ResetReorder();
 		ResetRange();
 		ResetCopy();
+		ResetTextFields();
 	}
 }

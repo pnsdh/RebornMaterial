@@ -67,7 +67,7 @@ public static partial class M3Widgets
 				result = i;
 			}
 
-			var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+			var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 			var hovered = IsHovered(enabled);
 			var held = enabled && ImGui.IsItemActive();
 			var segmentMax = segmentMin + new Vector2(segmentWidth, height);

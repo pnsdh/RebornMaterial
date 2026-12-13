@@ -29,9 +29,7 @@ public abstract class M3FoldWindow : M3Window
 	private Vector2 _dragOffset;
 	private Vector2 _lastWindowPos;
 	private Vector2 _lastWindowSize;
-	private float? _windowOpacity;
 	private float? _backgroundBlur;
-	private bool _pushedOpacity;
 	private bool _pushedBlurBg;
 	private bool _resetSizeAndPos;
 
@@ -52,6 +50,8 @@ public abstract class M3FoldWindow : M3Window
 
 	protected virtual M3WindowAction[] WindowActions => [];
 
+	protected virtual M3WindowAction[] FoldedActions => [];
+
 	protected virtual int MinimumActions => 0;
 
 	protected virtual ImGuiWindowFlags ExtraFlags => ImGuiWindowFlags.None;
@@ -65,12 +65,6 @@ public abstract class M3FoldWindow : M3Window
 	protected WindowSizeConstraints? DefaultConstraints => _defaultConstraints;
 
 	public bool IsMinimized => _fold.IsMinimized;
-
-	public float? WindowOpacity
-	{
-		get => _windowOpacity;
-		set => _windowOpacity = value;
-	}
 
 	public float? BackgroundBlur
 	{
@@ -113,18 +107,12 @@ public abstract class M3FoldWindow : M3Window
 			| (PreventResize ? ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None)
 			| (IsPinned ? ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None);
 		PreDrawFold();
-		if (_fold.Prepare(this, ShownActions, Brand, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu))
+		if (_fold.Prepare(this, ShownActions, FoldedActions.Length, Brand, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu))
 		{
 			Position = null;
 			Size = _defaultSize;
 			SizeCondition = ImGuiCond.FirstUseEver;
 			SizeConstraints = _defaultConstraints;
-		}
-
-		if (WindowOpacity is { } opacity)
-		{
-			ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Clamp(opacity, 0.1f, 1f));
-			_pushedOpacity = true;
 		}
 
 		if (AllowBackgroundBlur && BackgroundBlur is { } blur && blur > 0f && !BgAlpha.HasValue)
@@ -140,12 +128,6 @@ public abstract class M3FoldWindow : M3Window
 		{
 			ImGui.PopStyleColor();
 			_pushedBlurBg = false;
-		}
-
-		if (_pushedOpacity)
-		{
-			ImGui.PopStyleVar();
-			_pushedOpacity = false;
 		}
 
 		_fold.PopStyle();
@@ -224,8 +206,13 @@ public abstract class M3FoldWindow : M3Window
 		var firstTitle = Math.Max(0, first - actions.Length);
 		var shownTitleButtons = firstTitle < titleButtons.Length ? titleButtons[firstTitle..] : default;
 
-		var pressed = _fold.DrawBar("##fold_actions", shownActions, shownTitleButtons, Brand, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu,
-			out var unpinned, out var closed, out var menuClicked, out var unclickthrough, M3.Scheme.SurfaceContainerHigh, clickthrough: IsClickthrough);
+		var pressed = _fold.DrawBar("##fold_actions", shownActions, shownTitleButtons, FoldedActions, Brand, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu,
+			out var unpinned, out var closed, out var menuClicked, out var unclickthrough, out var foldedPressed, M3.Scheme.SurfaceContainerHigh, clickthrough: IsClickthrough);
+		if (foldedPressed >= 0)
+		{
+			OnFoldedAction(foldedPressed);
+		}
+
 		if (unclickthrough)
 		{
 			IsClickthrough = false;
@@ -401,6 +388,10 @@ public abstract class M3FoldWindow : M3Window
 	}
 
 	protected virtual void OnWindowAction(int index)
+	{
+	}
+
+	protected virtual void OnFoldedAction(int index)
 	{
 	}
 

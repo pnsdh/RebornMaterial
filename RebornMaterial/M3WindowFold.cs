@@ -98,6 +98,11 @@ public sealed class M3WindowFold
 
 	public bool Prepare(Window window, int actionCount, in M3WindowBrand brand, bool showClose = true, bool showPinned = false, bool showClickthrough = false, bool showMenu = false)
 	{
+		return Prepare(window, actionCount, 0, brand, showClose, showPinned, showClickthrough, showMenu);
+	}
+
+	public bool Prepare(Window window, int actionCount, int foldedActionCount, in M3WindowBrand brand, bool showClose = true, bool showPinned = false, bool showClickthrough = false, bool showMenu = false)
+	{
 		var style = ImGui.GetStyle();
 		_openPadding = style.WindowPadding;
 		_rounding = style.WindowRounding;
@@ -131,7 +136,7 @@ public sealed class M3WindowFold
 		}
 
 		var folded = Amount;
-		var barSize = M3Widgets.WindowActionsSize(actionCount, brand, folded, showClose, showPinned, showClickthrough, showMenu);
+		var barSize = M3Widgets.WindowActionsSize(actionCount, foldedActionCount, brand, folded, showClose, showPinned, showClickthrough, showMenu);
 		var anchor = Vector2.Lerp(_anchorOpen, _anchorFolded, folded);
 		var inset = AnchorInset * (1f - folded);
 		var size = Vector2.Round(Vector2.Lerp(_restoreSize, barSize, folded));
@@ -201,6 +206,11 @@ public sealed class M3WindowFold
 
 	public int DrawBar(string id, ReadOnlySpan<M3WindowAction> actions, ReadOnlySpan<TitleBarButton> titleButtons, in M3WindowBrand brand, bool showClose, bool showPinned, bool showClickthrough, bool showMenu, out bool unpinned, out bool closed, out bool menuClicked, out bool unclickthrough, Vector4? fill = null, string closeTooltip = "Close", bool clickthrough = false)
 	{
+		return DrawBar(id, actions, titleButtons, default, brand, showClose, showPinned, showClickthrough, showMenu, out unpinned, out closed, out menuClicked, out unclickthrough, out _, fill, closeTooltip, clickthrough);
+	}
+
+	public int DrawBar(string id, ReadOnlySpan<M3WindowAction> actions, ReadOnlySpan<TitleBarButton> titleButtons, ReadOnlySpan<M3WindowAction> foldedActions, in M3WindowBrand brand, bool showClose, bool showPinned, bool showClickthrough, bool showMenu, out bool unpinned, out bool closed, out bool menuClicked, out bool unclickthrough, out int foldedPressed, Vector4? fill = null, string closeTooltip = "Close", bool clickthrough = false)
+	{
 		if (_pendingMinimize)
 		{
 			_pendingMinimize = false;
@@ -225,7 +235,7 @@ public sealed class M3WindowFold
 			anchor = Vector2.Lerp(_anchorOpen, _anchorFolded, folded);
 		}
 
-		var barSize = M3Widgets.WindowActionsSize(actions.Length + titleButtons.Length, brand, folded, showClose, showPinned, showClickthrough, showMenu);
+		var barSize = M3Widgets.WindowActionsSize(actions.Length + titleButtons.Length, foldedActions.Length, brand, folded, showClose, showPinned, showClickthrough, showMenu);
 		ImGui.SetCursorScreenPos(new Vector2(anchor.X - barSize.X, anchor.Y));
 		using var bar = ImRaii.Child(id, barSize, false,
 			ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoBackground
@@ -236,10 +246,11 @@ public sealed class M3WindowFold
 			closed = false;
 			menuClicked = false;
 			unclickthrough = false;
+			foldedPressed = -1;
 			return -1;
 		}
 
-		var pressed = M3Widgets.WindowActions(id, anchor, actions, titleButtons, brand, folded, showClose, showPinned, showClickthrough, showMenu, out var toggled, out closed, out unpinned, out menuClicked, out unclickthrough, fill, closeTooltip);
+		var pressed = M3Widgets.WindowActions(id, anchor, actions, titleButtons, foldedActions, brand, folded, showClose, showPinned, showClickthrough, showMenu, out var toggled, out closed, out unpinned, out menuClicked, out unclickthrough, out foldedPressed, fill, closeTooltip);
 		if (toggled)
 		{
 			Toggle(anchor);

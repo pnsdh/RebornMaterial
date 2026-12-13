@@ -88,13 +88,25 @@ public sealed class M3Scheme
 
 		IsLight = light;
 
+		PrimaryFixed = p[90];
+		PrimaryFixedDim = p[80];
+		OnPrimaryFixed = p[10];
+		OnPrimaryFixedVariant = p[30];
+		SecondaryFixed = s[90];
+		SecondaryFixedDim = s[80];
+		OnSecondaryFixed = s[10];
+		OnSecondaryFixedVariant = s[30];
+		TertiaryFixed = t[90];
+		TertiaryFixedDim = t[80];
+		OnTertiaryFixed = t[10];
+		OnTertiaryFixedVariant = t[30];
+
 		if (light)
 		{
 			Primary = p[40];
 			OnPrimary = p[100];
 			PrimaryContainer = p[90];
 			OnPrimaryContainer = p[10];
-			PrimaryFixedDim = p[80];
 			InversePrimary = p[80];
 
 			Secondary = s[40];
@@ -149,7 +161,6 @@ public sealed class M3Scheme
 			OnPrimary = p[20];
 			PrimaryContainer = p[30];
 			OnPrimaryContainer = p[90];
-			PrimaryFixedDim = p[70];
 			InversePrimary = p[40];
 
 			Secondary = s[80];
@@ -206,19 +217,31 @@ public sealed class M3Scheme
 	public Vector4 OnPrimary { get; }
 	public Vector4 PrimaryContainer { get; }
 	public Vector4 OnPrimaryContainer { get; }
+	public Vector4 PrimaryFixed { get; }
 	public Vector4 PrimaryFixedDim { get; }
+	public Vector4 OnPrimaryFixed { get; }
+	public Vector4 OnPrimaryFixedVariant { get; }
 
 	public Vector4 InversePrimary { get; }
+	public Vector4 SurfaceTint => Primary;
 
 	public Vector4 Secondary { get; }
 	public Vector4 OnSecondary { get; }
 	public Vector4 SecondaryContainer { get; }
 	public Vector4 OnSecondaryContainer { get; }
+	public Vector4 SecondaryFixed { get; }
+	public Vector4 SecondaryFixedDim { get; }
+	public Vector4 OnSecondaryFixed { get; }
+	public Vector4 OnSecondaryFixedVariant { get; }
 
 	public Vector4 Tertiary { get; }
 	public Vector4 OnTertiary { get; }
 	public Vector4 TertiaryContainer { get; }
 	public Vector4 OnTertiaryContainer { get; }
+	public Vector4 TertiaryFixed { get; }
+	public Vector4 TertiaryFixedDim { get; }
+	public Vector4 OnTertiaryFixed { get; }
+	public Vector4 OnTertiaryFixedVariant { get; }
 
 	public Vector4 Error { get; }
 	public Vector4 OnError { get; }
@@ -365,6 +388,28 @@ public static class M3ColorMath
 		lightness = OkLToTone(okL);
 		a = okA * ChromaScale;
 		b = okB * ChromaScale;
+	}
+
+	public static float RelativeLuminance(Vector4 color)
+	{
+		return (0.2126f * Linearize(color.X)) + (0.7152f * Linearize(color.Y)) + (0.0722f * Linearize(color.Z));
+	}
+
+	public static float ContrastRatio(Vector4 first, Vector4 second)
+	{
+		var a = RelativeLuminance(first);
+		var b = RelativeLuminance(second);
+		return (MathF.Max(a, b) + 0.05f) / (MathF.Min(a, b) + 0.05f);
+	}
+
+	public static Vector4 Over(Vector4 color, Vector4 background)
+	{
+		var alpha = Math.Clamp(color.W, 0f, 1f);
+		return new Vector4(
+			float.Lerp(background.X, color.X, alpha),
+			float.Lerp(background.Y, color.Y, alpha),
+			float.Lerp(background.Z, color.Z, alpha),
+			1f);
 	}
 
 	public static Vector4 FromLch(float lightness, float chroma, float hue)

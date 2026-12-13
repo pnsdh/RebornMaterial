@@ -34,7 +34,7 @@ public static partial class M3Widgets
 		var tone = accent ?? s.Primary;
 
 		var pressed = DisabledButton(id, size, enabled);
-		var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 		var hovered = IsHovered(enabled);
 		var held = enabled && ImGui.IsItemActive();
 		var min = ImGui.GetItemRectMin();

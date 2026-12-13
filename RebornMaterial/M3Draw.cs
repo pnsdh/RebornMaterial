@@ -308,6 +308,85 @@ public static class M3Motion
 	public const float FastDuration = 0.14f;
 	public const float EmphasisedDuration = 0.28f;
 
+	public const float Short1 = 0.05f;
+	public const float Short2 = 0.10f;
+	public const float Short3 = 0.15f;
+	public const float Short4 = 0.20f;
+	public const float Medium1 = 0.25f;
+	public const float Medium2 = 0.30f;
+	public const float Medium3 = 0.35f;
+	public const float Medium4 = 0.40f;
+	public const float Long1 = 0.45f;
+	public const float Long2 = 0.50f;
+	public const float Long3 = 0.55f;
+	public const float Long4 = 0.60f;
+
+	public static float Standard(float t)
+	{
+		return CubicBezier(t, 0.2f, 0f, 0f, 1f);
+	}
+
+	public static float StandardDecelerate(float t)
+	{
+		return CubicBezier(t, 0f, 0f, 0f, 1f);
+	}
+
+	public static float StandardAccelerate(float t)
+	{
+		return CubicBezier(t, 0.3f, 0f, 1f, 1f);
+	}
+
+	public static float EmphasizedDecelerate(float t)
+	{
+		return CubicBezier(t, 0.05f, 0.7f, 0.1f, 1f);
+	}
+
+	public static float EmphasizedAccelerate(float t)
+	{
+		return CubicBezier(t, 0.3f, 0f, 0.8f, 0.15f);
+	}
+
+	public static float CubicBezier(float t, float x1, float y1, float x2, float y2)
+	{
+		t = Math.Clamp(t, 0f, 1f);
+		if (t <= 0f || t >= 1f)
+		{
+			return t;
+		}
+
+		var u = t;
+		for (var i = 0; i < 8; i++)
+		{
+			var x = Bezier(u, x1, x2) - t;
+			if (MathF.Abs(x) < 0.0001f)
+			{
+				break;
+			}
+
+			var slope = BezierSlope(u, x1, x2);
+			if (MathF.Abs(slope) < 0.000001f)
+			{
+				break;
+			}
+
+			u = Math.Clamp(u - (x / slope), 0f, 1f);
+		}
+
+		return Bezier(u, y1, y2);
+	}
+
+	private static float Bezier(float u, float p1, float p2)
+	{
+		var inverse = 1f - u;
+		return (3f * inverse * inverse * u * p1) + (3f * inverse * u * u * p2) + (u * u * u);
+	}
+
+	private static float BezierSlope(float u, float p1, float p2)
+	{
+		var inverse = 1f - u;
+		return (3f * inverse * inverse * p1) + (6f * inverse * u * (p2 - p1)) + (3f * u * u * (1f - p2));
+	}
+
 	public static float Scaled(float duration)
 	{
 		return duration * M3.MotionScale;

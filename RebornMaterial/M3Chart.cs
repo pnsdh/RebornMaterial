@@ -9,6 +9,7 @@ public static class M3Chart
 	public const int MaxSeries = 8;
 	private const int MaxTicks = 16;
 	private static readonly string[] _tickLabels = new string[MaxTicks];
+	private static readonly M3FrameCache<int> _focusIndex = new(32);
 
 	public static readonly Vector4[] Palette =
 	[
@@ -59,7 +60,7 @@ public static class M3Chart
 		var slot = layout.Plot.Width / categories.Count;
 		var gap = 2f * scale;
 		var rounding = 4f * scale;
-		var hovered = layout.Hovered ? Math.Clamp((int)((ImGui.GetMousePos().X - layout.Plot.Left) / slot), 0, categories.Count - 1) : -1;
+		var hovered = layout.Hovered ? Math.Clamp((int)((ImGui.GetMousePos().X - layout.Plot.Left) / slot), 0, categories.Count - 1) : layout.Focused ? FocusedIndex(layout, categories.Count) : -1;
 
 		for (var c = 0; c < categories.Count; c++)
 		{
@@ -195,13 +196,14 @@ public static class M3Chart
 			StrokePath(drawList, drawing, last, color, scale);
 		}
 
-		if (!layout.Hovered)
+		if (!layout.Hovered && !layout.Focused)
 		{
 			EndChart(layout);
 			return;
 		}
 
-		var nearest = count == 1 ? 0 : Math.Clamp((int)MathF.Round((ImGui.GetMousePos().X - layout.Plot.Left) / layout.Plot.Width * (count - 1)), 0, count - 1);
+		var nearest = !layout.Hovered ? FocusedIndex(layout, count)
+			: count == 1 ? 0 : Math.Clamp((int)MathF.Round((ImGui.GetMousePos().X - layout.Plot.Left) / layout.Plot.Width * (count - 1)), 0, count - 1);
 		var x = X(nearest);
 		drawList.AddLine(new Vector2(x, layout.Plot.Top), new Vector2(x, layout.Plot.Bottom), M3.U32(s.OnSurfaceVariant, 0.5f), 1f * scale);
 		for (var i = 0; i < series.Count; i++)
@@ -271,7 +273,20 @@ public static class M3Chart
 		public float Height => Bottom - Top;
 	}
 
-	private readonly record struct ChartLayout(Vector2 Min, Vector2 Size, PlotRect Plot, float Bottom, float Top, bool Hovered);
+	private readonly record struct ChartLayout(Vector2 Min, Vector2 Size, PlotRect Plot, float Bottom, float Top, bool Hovered, bool Focused = false, uint Key = 0);
+
+	private static int FocusedIndex(in ChartLayout layout, int count)
+	{
+		if (count <= 0)
+		{
+			return -1;
+		}
+
+		_ = _focusIndex.TryGet(layout.Key, out var index);
+		index = Math.Clamp(index, 0, count - 1);
+		_focusIndex.Set(layout.Key, index);
+		return index;
+	}
 
 	private static void CheckSeries(IReadOnlyList<M3ChartSeries> series)
 	{
@@ -381,8 +396,25 @@ public static class M3Chart
 		ImGui.SetCursorScreenPos(new Vector2(plot.Left, plot.Top));
 		_ = ImGui.InvisibleButton(id, new Vector2(MathF.Max(1f, plot.Width), MathF.Max(1f, plot.Height)));
 		var hovered = ImGui.IsItemHovered();
+		var key = ImGuiP.GetItemID();
+		var focused = ImGui.IsItemFocused() && ImGui.GetIO().NavVisible;
+		if (focused)
+		{
+			_ = _focusIndex.TryGet(key, out var index);
+			if (ImGui.IsKeyPressed(ImGuiKey.LeftArrow) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadLeft))
+			{
+				index--;
+			}
+			else if (ImGui.IsKeyPressed(ImGuiKey.RightArrow) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadRight))
+			{
+				index++;
+			}
 
-		return new ChartLayout(min, new Vector2(width, MathF.Max(height, plotBottom + bottomRoom - min.Y)), plot, bottom, top, hovered);
+			_focusIndex.Set(key, Math.Clamp(index, 0, Math.Max(0, labels.Count - 1)));
+			M3Draw.FocusRing(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), M3.ShapeSmall);
+		}
+
+		return new ChartLayout(min, new Vector2(width, MathF.Max(height, plotBottom + bottomRoom - min.Y)), plot, bottom, top, hovered, focused, key);
 	}
 
 	private static void EndChart(in ChartLayout layout)

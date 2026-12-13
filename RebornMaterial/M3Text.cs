@@ -127,6 +127,32 @@ public static class M3Text
 		};
 	}
 
+	public static void Draw(string text, M3TypeRole role, Vector4? color = null, bool wrap = false)
+	{
+		using var scope = Push(role, color);
+		if (wrap)
+		{
+			M3Draw.TextWrapped(text);
+		}
+		else
+		{
+			ImGui.TextUnformatted(text);
+		}
+	}
+
+	public static Vector2 Measure(string text, M3TypeRole role)
+	{
+		using var pushed = ImRaii.PushFont(M3.Font(role));
+		return ImGui.CalcTextSize(text);
+	}
+
+	public static Scope Push(M3TypeRole role, Vector4? color = null)
+	{
+		ImGui.PushFont(M3.Font(role));
+		ImGui.PushStyleColor(ImGuiCol.Text, color ?? M3.Scheme.OnSurface);
+		return new Scope(true, true);
+	}
+
 	public static Scope Push(M3TextStyle style)
 	{
 		var font = FontOf(style);

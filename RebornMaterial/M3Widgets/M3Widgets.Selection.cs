@@ -9,7 +9,7 @@ public static partial class M3Widgets
 		return new Vector2(52f, 32f) * M3.Scale;
 	}
 
-	public static bool Switch(string id, ref bool value, bool enabled = true)
+	public static bool Switch(string id, ref bool value, bool enabled = true, bool icons = false)
 	{
 		var s = M3.Scheme;
 		var scale = M3.Scale;
@@ -45,7 +45,7 @@ public static partial class M3Widgets
 		drawList.AddRectFilled(trackMin, trackMax, M3.U32(trackFill, dim), trackRadius);
 		drawList.AddRect(trackMin, trackMax, M3.U32(trackOutline, 0.9f * dim), trackRadius, ImDrawFlags.None, 2f * scale);
 
-		var thumbDiameter = float.Lerp(16f, 24f, progress) * scale;
+		var thumbDiameter = float.Lerp(icons ? 24f : 16f, 24f, progress) * scale;
 		if (held)
 		{
 			thumbDiameter = 28f * scale;
@@ -79,6 +79,14 @@ public static partial class M3Widgets
 				checkColor, 2f * scale);
 		}
 
+		if (icons && progress < 0.45f)
+		{
+			var arm = thumbRadius * 0.38f;
+			var crossColor = M3.U32(s.SurfaceContainerHighest, (0.45f - progress) / 0.45f * dim);
+			drawList.AddLine(thumbCenter - new Vector2(arm, arm), thumbCenter + new Vector2(arm, arm), crossColor, 2f * scale);
+			drawList.AddLine(thumbCenter + new Vector2(-arm, arm), thumbCenter + new Vector2(arm, -arm), crossColor, 2f * scale);
+		}
+
 		M3Draw.FocusRing(trackMin, trackMax, trackRadius);
 
 		if (hovered)
@@ -99,7 +107,7 @@ public static partial class M3Widgets
 		return CheckboxSize() + (new Vector2(8f, 8f) * M3.Scale);
 	}
 
-	public static bool Checkbox(string id, ref bool value, bool enabled = true, bool mixed = false)
+	public static bool Checkbox(string id, ref bool value, bool enabled = true, bool mixed = false, bool error = false)
 	{
 		var hit = CheckboxHitSize();
 
@@ -113,7 +121,7 @@ public static partial class M3Widgets
 		var hovered = enabled && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
 		var held = enabled && ImGui.IsItemActive();
 		var min = ImGui.GetItemRectMin();
-		DrawCheckbox(ImGui.GetWindowDrawList(), min + (hit * 0.5f), ImGuiP.GetItemID(), value, mixed, hovered, held, enabled);
+		DrawCheckbox(ImGui.GetWindowDrawList(), min + (hit * 0.5f), ImGuiP.GetItemID(), value, mixed, hovered, held, enabled, error);
 		M3Draw.FocusRing(min, min + hit, hit.X * 0.5f);
 
 		if (hovered)
@@ -140,7 +148,7 @@ public static partial class M3Widgets
 		return CheckboxSize().X + (12f * scale) + textWidth + (8f * scale);
 	}
 
-	public static bool LabeledCheckbox(string label, ref bool value, bool enabled = true, bool mixed = false, string? tooltip = null)
+	public static bool LabeledCheckbox(string label, ref bool value, bool enabled = true, bool mixed = false, string? tooltip = null, bool error = false)
 	{
 		var s = M3.Scheme;
 		var scale = M3.Scale;
@@ -156,17 +164,17 @@ public static partial class M3Widgets
 			changed = true;
 		}
 
-		var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 		var hovered = IsHovered(enabled);
 		var held = enabled && ImGui.IsItemActive();
 		var min = ImGui.GetItemRectMin();
 		var drawList = ImGui.GetWindowDrawList();
-		DrawCheckbox(drawList, new Vector2(min.X + (hit.X * 0.5f), min.Y + (size.Y * 0.5f)), ImGuiP.GetItemID(), value, mixed, hovered, held, enabled);
+		DrawCheckbox(drawList, new Vector2(min.X + (hit.X * 0.5f), min.Y + (size.Y * 0.5f)), ImGuiP.GetItemID(), value, mixed, hovered, held, enabled, error);
 
 		if (!display.IsEmpty)
 		{
 			drawList.AddText(new Vector2(min.X + hit.X + (4f * scale), min.Y + ((size.Y - textSize.Y) * 0.5f)),
-				M3.U32(s.OnSurface, enabled ? 0.95f : M3.DisabledContent), display);
+				M3.U32(error ? s.Error : s.OnSurface, enabled ? 0.95f : M3.DisabledContent), display);
 		}
 
 		M3Draw.FocusRing(min, min + size, M3.ShapeSmall);
@@ -184,7 +192,7 @@ public static partial class M3Widgets
 		return changed;
 	}
 
-	private static void DrawCheckbox(ImDrawListPtr drawList, Vector2 center, uint id, bool value, bool mixed, bool hovered, bool held, bool enabled)
+	private static void DrawCheckbox(ImDrawListPtr drawList, Vector2 center, uint id, bool value, bool mixed, bool hovered, bool held, bool enabled, bool error = false)
 	{
 		var s = M3.Scheme;
 		var scale = M3.Scale;
@@ -198,17 +206,17 @@ public static partial class M3Widgets
 		if (hovered || held)
 		{
 			drawList.AddCircleFilled(center, (box.X + (8f * scale)) * 0.55f,
-				M3.U32(filled ? s.Primary : s.OnSurface, held ? M3.StatePressed : M3.StateHover));
+				M3.U32(error ? s.Error : filled ? s.Primary : s.OnSurface, held ? M3.StatePressed : M3.StateHover));
 		}
 
 		if (progress > 0.01f)
 		{
-			drawList.AddRectFilled(boxMin, boxMax, M3.U32(enabled ? s.Primary : s.OnSurface, progress * dim), M3.ShapeExtraSmall * 0.5f);
+			drawList.AddRectFilled(boxMin, boxMax, M3.U32(!enabled ? s.OnSurface : error ? s.Error : s.Primary, progress * dim), M3.ShapeExtraSmall * 0.5f);
 		}
 
 		if (progress < 0.99f)
 		{
-			drawList.AddRect(boxMin, boxMax, M3.U32(s.OnSurfaceVariant, (1f - progress) * dim), M3.ShapeExtraSmall * 0.5f, ImDrawFlags.None, 2f * scale);
+			drawList.AddRect(boxMin, boxMax, M3.U32(error && enabled ? s.Error : s.OnSurfaceVariant, (1f - progress) * dim), M3.ShapeExtraSmall * 0.5f, ImDrawFlags.None, 2f * scale);
 		}
 
 		if (progress <= 0.2f)
@@ -217,7 +225,7 @@ public static partial class M3Widgets
 		}
 
 		var tick = box.X * 0.26f;
-		var color = M3.U32(enabled ? s.OnPrimary : s.Surface, progress);
+		var color = M3.U32(!enabled ? s.Surface : error ? s.OnError : s.OnPrimary, progress);
 		if (mixed)
 		{
 			drawList.AddLine(center - new Vector2(tick, 0f), center + new Vector2(tick, 0f), color, 2f * scale);

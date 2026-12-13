@@ -89,34 +89,79 @@ public static class M3Dialog
 
 	public static int Actions(ReadOnlySpan<M3DialogAction> actions, bool closeOnPress)
 	{
+		return Actions(actions, closeOnPress, -1);
+	}
+
+	public static int Actions(ReadOnlySpan<M3DialogAction> actions, bool closeOnPress, int defaultAction)
+	{
 		var gap = M3.Space2;
-		var total = 0f;
-		foreach (var action in actions)
+		if (defaultAction < 0)
 		{
-			total += M3Widgets.ButtonWidth(action.Icon, action.Label);
+			for (var i = actions.Length - 1; i >= 0; i--)
+			{
+				if (actions[i].Enabled && actions[i].Style == M3ButtonStyle.Filled)
+				{
+					defaultAction = i;
+					break;
+				}
+			}
 		}
 
-		total += gap * Math.Max(0, actions.Length - 1);
-
 		ImGui.Dummy(new Vector2(0f, M3.Space3));
-		ImGui.SetCursorPosX(MathF.Max(ImGui.GetCursorPosX(), ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - total));
+		var left = ImGui.GetCursorPosX();
+		var available = MathF.Max(1f, ImGui.GetContentRegionAvail().X);
+		var appearing = ImGui.IsWindowAppearing();
 
 		var pressed = -1;
-		for (var i = 0; i < actions.Length; i++)
+		var rowStart = 0;
+		while (rowStart < actions.Length)
 		{
-			if (i > 0)
+			var rowEnd = rowStart;
+			var rowWidth = 0f;
+			while (rowEnd < actions.Length)
 			{
-				ImGui.SameLine(0f, gap);
+				var width = MathF.Min(M3Widgets.ButtonWidth(actions[rowEnd].Icon, actions[rowEnd].Label), available);
+				var next = rowWidth + (rowEnd > rowStart ? gap : 0f) + width;
+				if (rowEnd > rowStart && next > available)
+				{
+					break;
+				}
+
+				rowWidth = next;
+				rowEnd++;
 			}
 
-			var action = actions[i];
-			ImGui.PushID(i);
-			var clicked = M3Widgets.Button("##dialog_action", action.Label, action.Style, action.Icon, enabled: action.Enabled);
-			ImGui.PopID();
-			if (clicked)
+			ImGui.SetCursorPosX(left + MathF.Max(0f, available - rowWidth));
+			for (var i = rowStart; i < rowEnd; i++)
 			{
-				pressed = i;
+				if (i > rowStart)
+				{
+					ImGui.SameLine(0f, gap);
+				}
+
+				var action = actions[i];
+				if (appearing && i == defaultAction)
+				{
+					ImGui.SetKeyboardFocusHere();
+				}
+
+				ImGui.PushID(i);
+				var width = MathF.Min(M3Widgets.ButtonWidth(action.Icon, action.Label), available);
+				var clicked = M3Widgets.Button("##dialog_action", action.Label, action.Style, action.Icon, width, action.Enabled);
+				ImGui.PopID();
+				if (clicked)
+				{
+					pressed = i;
+				}
 			}
+
+			rowStart = rowEnd;
+		}
+
+		if (pressed < 0 && defaultAction >= 0 && defaultAction < actions.Length && actions[defaultAction].Enabled
+			&& !ImGui.GetIO().WantTextInput && (ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false)))
+		{
+			pressed = defaultAction;
 		}
 
 		if (pressed >= 0 && closeOnPress)

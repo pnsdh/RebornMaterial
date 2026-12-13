@@ -219,7 +219,7 @@ public static partial class M3Widgets
 		var gutter = reserveReadout && !string.IsNullOrEmpty(text)
 			? (displayValue == null && !string.IsNullOrEmpty(format) ? SliderGutter(format, min, max, false) : SliderValueGutter(text))
 			: 0f;
-		DrawSliderVisual(value, min, max, text, M3.Scheme, scale, editing, logarithmic ? 0.01f : 0f, enabled, -1f, gutter);
+		DrawSliderVisual(value, min, max, text, M3.Scheme, scale, editing, logarithmic ? 0.01f : 0f, enabled, -1f, gutter, step);
 		return changed;
 	}
 
@@ -262,7 +262,7 @@ public static partial class M3Widgets
 		var gutter = reserveReadout && !string.IsNullOrEmpty(text)
 			? (displayValue == null ? SliderIntGutter(min, max, false) : SliderValueGutter(text))
 			: 0f;
-		DrawSliderVisual(value, min, max, text, M3.Scheme, scale, editing, logarithmic ? 0.1f : 0f, enabled, MathF.Abs((float)max - min), gutter);
+		DrawSliderVisual(value, min, max, text, M3.Scheme, scale, editing, logarithmic ? 0.1f : 0f, enabled, MathF.Abs((float)max - min), gutter, Math.Max(step, 1));
 		return changed;
 	}
 
@@ -347,7 +347,7 @@ public static partial class M3Widgets
 		return flipped ? 1f - result : result;
 	}
 
-	private static void DrawSliderVisual(float value, float min, float max, string displayValue, M3Scheme s, float scale, bool editing, float logEpsilon, bool enabled, float intRange, float readoutGutter)
+	private static void DrawSliderVisual(float value, float min, float max, string displayValue, M3Scheme s, float scale, bool editing, float logEpsilon, bool enabled, float intRange, float readoutGutter, float stepSize = 0f)
 	{
 		var itemMin = ImGui.GetItemRectMin();
 		var itemMax = ImGui.GetItemRectMax();
@@ -397,6 +397,26 @@ public static partial class M3Widgets
 					new Vector2(trackLeft, centerY - (trackHeight * 0.5f)),
 					new Vector2(handleX, centerY + (trackHeight * 0.5f)),
 					M3.U32(accent), trackHeight);
+			}
+
+			if (stepSize > 0f && logEpsilon <= 0f && max != min)
+			{
+				var stops = (int)MathF.Round(MathF.Abs(max - min) / stepSize);
+				if (stops is > 0 and <= 24)
+				{
+					var dot = MathF.Max(1f, 1.5f * scale);
+					for (var i = 0; i <= stops; i++)
+					{
+						var x = float.Lerp(trackLeft, trackRight, (float)i / stops);
+						if (MathF.Abs(x - handleX) < handleRadius + dot)
+						{
+							continue;
+						}
+
+						var onActive = x < handleX;
+						drawList.AddCircleFilled(new Vector2(x, centerY), dot, M3.U32(onActive ? (enabled ? s.OnPrimary : s.Surface) : s.OnSurfaceVariant, enabled ? 0.9f : M3.DisabledContent), 8);
+					}
+				}
 			}
 
 			if (hovered || active)

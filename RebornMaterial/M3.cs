@@ -216,29 +216,77 @@ public static class M3
 		}
 	}
 
+	public static float ShapeNone => 0f;
 	public static float ShapeExtraSmall => 4f * Scale;
 	public static float ShapeSmall => 8f * Scale;
 	public static float ShapeMedium => 12f * Scale;
 	public static float ShapeLarge => 16f * Scale;
+	public static float ShapeLargeIncreased => 20f * Scale;
 	public static float ShapeExtraLarge => 28f * Scale;
+	public static float ShapeExtraLargeIncreased => 32f * Scale;
+	public static float ShapeExtraExtraLarge => 48f * Scale;
 	public static float ShapeFull => 999f;
 
 	public static float Space1 => 4f * PaddingScale;
 	public static float Space2 => 8f * PaddingScale;
 	public static float Space3 => 12f * PaddingScale;
+	public static float Space4 => 16f * PaddingScale;
+	public static float Space5 => 24f * PaddingScale;
+	public static float Space6 => 32f * PaddingScale;
 
 	public const float StateHover = 0.08f;
+	public const float StateFocus = 0.10f;
 	public const float StatePressed = 0.10f;
+	public const float StateDragged = 0.16f;
 	public const float DisabledContent = 0.38f;
 	public const float DisabledContainer = 0.12f;
 
 	public static ImFontPtr Body => M3Fonts.GetDefaultFont(TextScale);
 	public static ImFontPtr Mono => M3Fonts.GetMonoFont(TextScale);
-	// Fork: sized as ratios of the default font, not fixed pixels (see M3Fork).
-	public static ImFontPtr HeadlineSmall => M3Fonts.GetFont(M3Fork.Px(M3Fork.HeadlineSmallRatio) * TextScale);
-	public static ImFontPtr TitleLarge => M3Fonts.GetFont(M3Fork.Px(M3Fork.TitleLargeRatio) * TextScale);
-	public static ImFontPtr TitleMedium => M3Fonts.GetFont(M3Fork.Px(M3Fork.TitleMediumRatio) * TextScale);
-	public static ImFontPtr LabelSmall => M3Fonts.GetFont(M3Fork.Px(M3Fork.LabelSmallRatio) * TextScale);
+	public static ImFontPtr DisplayLarge => SizedFont(40f);
+	public static ImFontPtr DisplayMedium => SizedFont(34f);
+	public static ImFontPtr DisplaySmall => SizedFont(28f);
+	public static ImFontPtr HeadlineLarge => SizedFont(26f);
+	public static ImFontPtr HeadlineMedium => SizedFont(24f);
+	public static ImFontPtr HeadlineSmall => SizedFont(22f);
+	public static ImFontPtr TitleLarge => SizedFont(19f);
+	public static ImFontPtr TitleMedium => SizedFont(16f);
+	public static ImFontPtr TitleSmall => SizedFont(14f);
+	public static ImFontPtr BodyLarge => SizedFont(16f);
+	public static ImFontPtr BodyMedium => Body;
+	public static ImFontPtr BodySmall => SizedFont(12f);
+	public static ImFontPtr LabelLarge => SizedFont(14f);
+	public static ImFontPtr LabelMedium => SizedFont(12f);
+	public static ImFontPtr LabelSmall => SizedFont(11f);
+
+	// Fork: a ratio of the default font (upstream's size over its 16px default, small text raised; see M3Fork), so
+	// it follows the default font and the global scale the way body text does.
+	private static ImFontPtr SizedFont(float size)
+	{
+		return M3Fonts.GetFont(M3Fork.TypeScalePx(size) * TextScale);
+	}
+
+	public static ImFontPtr Font(M3TypeRole role)
+	{
+		return role switch
+		{
+			M3TypeRole.DisplayLarge => DisplayLarge,
+			M3TypeRole.DisplayMedium => DisplayMedium,
+			M3TypeRole.DisplaySmall => DisplaySmall,
+			M3TypeRole.HeadlineLarge => HeadlineLarge,
+			M3TypeRole.HeadlineMedium => HeadlineMedium,
+			M3TypeRole.HeadlineSmall => HeadlineSmall,
+			M3TypeRole.TitleLarge => TitleLarge,
+			M3TypeRole.TitleMedium => TitleMedium,
+			M3TypeRole.TitleSmall => TitleSmall,
+			M3TypeRole.BodyLarge => BodyLarge,
+			M3TypeRole.BodySmall => BodySmall,
+			M3TypeRole.LabelLarge => LabelLarge,
+			M3TypeRole.LabelMedium => LabelMedium,
+			M3TypeRole.LabelSmall => LabelSmall,
+			_ => Body,
+		};
+	}
 
 	public static FontScope PushBody()
 	{
@@ -275,14 +323,24 @@ public static class M3
 
 	public static Vector4 ContentOn(Vector4 fill)
 	{
-		M3ColorMath.ToLch(fill, out var lightness, out _, out _);
 		var scheme = Scheme;
-		if (scheme.IsLight)
-		{
-			return lightness > 60f ? scheme.OnSurface : scheme.Surface;
-		}
+		return ContentOn(fill, scheme.Surface);
+	}
 
-		return lightness > 60f ? scheme.Surface : scheme.OnSurface;
+	public static Vector4 ContentOn(Vector4 fill, Vector4 background)
+	{
+		var scheme = Scheme;
+		var solid = M3ColorMath.Over(fill, background);
+		return M3ColorMath.ContrastRatio(solid, scheme.OnSurface) >= M3ColorMath.ContrastRatio(solid, scheme.Surface)
+			? scheme.OnSurface
+			: scheme.Surface;
+	}
+
+	public static bool MeetsContrast(Vector4 foreground, Vector4 background, bool largeOrGraphic = false)
+	{
+		var solidBackground = M3ColorMath.Over(background, Scheme.Surface);
+		var solidForeground = M3ColorMath.Over(foreground, solidBackground);
+		return M3ColorMath.ContrastRatio(solidForeground, solidBackground) >= (largeOrGraphic ? 3f : 4.5f);
 	}
 
 	public static uint U32(Vector4 color)
@@ -433,6 +491,35 @@ public static class M3
 }
 
 public readonly record struct M3ColorRoles(Vector4 Color, Vector4 OnColor, Vector4 Container, Vector4 OnContainer);
+
+public enum M3TypeRole
+{
+	DisplayLarge,
+	DisplayMedium,
+	DisplaySmall,
+	HeadlineLarge,
+	HeadlineMedium,
+	HeadlineSmall,
+	TitleLarge,
+	TitleMedium,
+	TitleSmall,
+	BodyLarge,
+	BodyMedium,
+	BodySmall,
+	LabelLarge,
+	LabelMedium,
+	LabelSmall,
+}
+
+public static class M3Elevation
+{
+	public const int Level0 = 0;
+	public const int Level1 = 1;
+	public const int Level2 = 2;
+	public const int Level3 = 3;
+	public const int Level4 = 4;
+	public const int Level5 = 5;
+}
 
 public enum M3Severity
 {

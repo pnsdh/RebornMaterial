@@ -2,7 +2,7 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace RebornMaterial;
 
-public static class M3Gallery
+public static partial class M3Gallery
 {
 	private const int DefaultScaleIndex = 1;
 
@@ -31,10 +31,10 @@ public static class M3Gallery
 	private static readonly M3Density[] _densities = [M3Density.Comfortable, M3Density.Compact, M3Density.Tight];
 
 	private static readonly M3ButtonStyle[] _buttonStyles =
-		[M3ButtonStyle.Filled, M3ButtonStyle.Tonal, M3ButtonStyle.Outlined, M3ButtonStyle.Text, M3ButtonStyle.Danger];
+		[M3ButtonStyle.Filled, M3ButtonStyle.Tonal, M3ButtonStyle.Outlined, M3ButtonStyle.Text, M3ButtonStyle.Danger, M3ButtonStyle.Elevated];
 
 	private static readonly FontAwesomeIcon[] _buttonIcons =
-		[FontAwesomeIcon.Check, FontAwesomeIcon.Pen, FontAwesomeIcon.Copy, FontAwesomeIcon.Undo, FontAwesomeIcon.TrashAlt];
+		[FontAwesomeIcon.Check, FontAwesomeIcon.Pen, FontAwesomeIcon.Copy, FontAwesomeIcon.Undo, FontAwesomeIcon.TrashAlt, FontAwesomeIcon.Star];
 
 	private static readonly (string Name, Func<M3Scheme, Vector4> Pick)[] _roles =
 	[
@@ -42,7 +42,14 @@ public static class M3Gallery
 		("On primary", s => s.OnPrimary),
 		("Primary container", s => s.PrimaryContainer),
 		("On primary container", s => s.OnPrimaryContainer),
+		("Primary fixed", s => s.PrimaryFixed),
 		("Primary fixed dim", s => s.PrimaryFixedDim),
+		("On primary fixed", s => s.OnPrimaryFixed),
+		("On primary fixed variant", s => s.OnPrimaryFixedVariant),
+		("Secondary fixed", s => s.SecondaryFixed),
+		("Secondary fixed dim", s => s.SecondaryFixedDim),
+		("Tertiary fixed", s => s.TertiaryFixed),
+		("Tertiary fixed dim", s => s.TertiaryFixedDim),
 		("Inverse primary", s => s.InversePrimary),
 		("Secondary", s => s.Secondary),
 		("On secondary", s => s.OnSecondary),
@@ -98,6 +105,10 @@ public static class M3Gallery
 		new("##gallery_share", FontAwesomeIcon.ShareAlt, "Share"),
 		new("##gallery_help", FontAwesomeIcon.QuestionCircle, "Help"),
 	];
+
+	private static readonly M3WindowAction[] _foldedPlay = [new("##gallery_folded", FontAwesomeIcon.Play, "Start")];
+	private static readonly M3WindowAction[] _foldedPause = [new("##gallery_folded", FontAwesomeIcon.Pause, "Stop")];
+	private static bool _foldedRunning;
 
 	private static readonly string[] _radioOptions = ["Lowest HP", "Highest HP", "Nearest"];
 	private static readonly string[] _sizeOptions = ["Small", "Medium", "Large"];
@@ -518,21 +529,12 @@ public static class M3Gallery
 
 	private static void DrawTypography()
 	{
-		(string Name, ImFontPtr Font)[] styles =
-		[
-			("Headline small", M3.HeadlineSmall),
-			("Title large", M3.TitleLarge),
-			("Title medium", M3.TitleMedium),
-			("Body", ImGui.GetFont()),
-			("Label small", M3.LabelSmall),
-		];
-
-		foreach (var (name, font) in styles)
+		foreach (var role in Enum.GetValues<M3TypeRole>())
 		{
 			float size;
-			using (ImRaii.PushFont(font))
+			using (ImRaii.PushFont(M3.Font(role)))
 			{
-				ImGui.TextUnformatted($"{name} — The quick brown fox");
+				ImGui.TextUnformatted($"{M3Widgets.EnumLabel(role)} — The quick brown fox");
 				size = ImGui.GetFontSize();
 			}
 
@@ -764,6 +766,7 @@ public static class M3Gallery
 
 	private static void DrawButtons()
 	{
+		DrawButtonSizes();
 		Heading("Common buttons");
 		var flow = new M3Flow(M3.Space2, RowWidth);
 		foreach (var style in _buttonStyles)
@@ -919,20 +922,29 @@ public static class M3Gallery
 		ImGui.SetCursorScreenPos(barOrigin);
 		ImGui.Dummy(barSize);
 
-		Caption("With a minimize button, the bar folds into a brand, as the settings window does.");
+		Caption("With a minimize button, the bar folds into a brand, as the settings window does. Folded actions stay usable while it is folded.");
 		var brand = new M3WindowBrand(null, "M3");
 		var folded = M3Motion.Approach("##gallery_window_fold_motion", _windowFolded ? 1f : 0f, M3Motion.EmphasisedDuration);
+		var foldedActions = _foldedRunning ? _foldedPause : _foldedPlay;
 		var openBarSize = M3Widgets.WindowActionsSize(_windowActions.Length, brand, 0f);
+		var foldedBarSize = M3Widgets.WindowActionsSize(_windowActions.Length, foldedActions.Length, brand, 1f, true);
+		var reserved = Vector2.Max(openBarSize, foldedBarSize);
 		barOrigin = ImGui.GetCursorScreenPos();
-		_ = M3Widgets.WindowActions("##gallery_window_fold", barOrigin + new Vector2(openBarSize.X, 0f), _windowActions, brand, folded,
-			out var toggled, out _, M3.Scheme.SurfaceContainerHigh);
+		_ = M3Widgets.WindowActions("##gallery_window_fold", barOrigin + new Vector2(reserved.X, 0f), _windowActions, default, foldedActions, brand, folded,
+			true, false, false, false, out var toggled, out _, out _, out _, out _, out var foldedPressed, M3.Scheme.SurfaceContainerHigh);
 		if (toggled)
 		{
 			_windowFolded = !_windowFolded;
 		}
 
+		if (foldedPressed >= 0)
+		{
+			_foldedRunning = !_foldedRunning;
+			Pressed(foldedActions[foldedPressed].Tooltip);
+		}
+
 		ImGui.SetCursorScreenPos(barOrigin);
-		ImGui.Dummy(openBarSize);
+		ImGui.Dummy(reserved);
 
 		Heading("Top app bar", isNew: true);
 		Caption("A page title for a window without a title bar. Narrow the window and the pill drops actions to keep the title readable.");
@@ -990,6 +1002,7 @@ public static class M3Gallery
 	{
 		var scale = M3.Scale;
 
+		DrawSelectionAdditions();
 		Heading("Switches");
 		_ = M3Widgets.Switch("##switch_on", ref _switchOn);
 		ImGui.SameLine(0f, M3.Space2);
@@ -1259,6 +1272,7 @@ public static class M3Gallery
 		_ = M3Widgets.Combo("##gallery_combo_enum", ref _enumChoice, width, itemTooltip: value => $"Picks {value}");
 		Caption("An enum combo. Labels come from the value names, or pass your own.");
 		ImGui.Dummy(new Vector2(0f, M3.Space1));
+		DrawInputAdditions(width);
 		_ = M3Widgets.Combo("##gallery_combo_rules", ref _ruleIndex, _comboItems.Length, i => _comboItems[i], width,
 			itemEnabled: i => i != 2, itemTooltip: i => i == 2 ? "Items can be disabled, and say why" : null);
 		ImGui.Dummy(new Vector2(0f, M3.Space1));
@@ -1545,6 +1559,7 @@ public static class M3Gallery
 	{
 		var s = M3.Scheme;
 
+		DrawListItems();
 		Heading("Cards");
 		Caption("Card padding and the gap under each card follow the padding setting, and pull in at Tight density.");
 		foreach (var style in Enum.GetValues<M3CardStyle>())

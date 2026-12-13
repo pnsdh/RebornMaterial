@@ -46,6 +46,22 @@ public static class M3Table
 		CheckHeaderRightClick(tableMinX, tableMaxX, headerMinY, headerMaxY, popupId);
 	}
 
+	public static void OpenColumnVisibility(string popupId = ColumnVisibilityPopupId)
+	{
+		ImGui.OpenPopup(popupId);
+	}
+
+	public static bool ColumnVisibilityButton(string id, bool hasHidden = false, string popupId = ColumnVisibilityPopupId, string tooltip = "Choose columns")
+	{
+		var pressed = M3Widgets.IconButton(id, FontAwesomeIcon.Columns, M3Fork.T(tooltip), hasHidden ? M3ButtonStyle.Tonal : M3ButtonStyle.Text);
+		if (pressed)
+		{
+			ImGui.OpenPopup(popupId);
+		}
+
+		return pressed;
+	}
+
 	public static void CheckHeaderRightClick(float tableMinX, float tableMaxX, float headerMinY, float headerMaxY, string popupId = ColumnVisibilityPopupId)
 	{
 		if (ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)
@@ -70,18 +86,17 @@ public static class M3Table
 	public static void DrawColumnVisibilityPopup(ReadOnlySpan<(string Key, string Label)> columns, Func<string, bool> isVisible,
 		Action<string, bool> setVisible, bool hasHidden, Action? resetAll = null, string popupId = ColumnVisibilityPopupId)
 	{
-		using var popup = ImRaii.Popup(popupId);
-		if (!popup)
+		using var popup = M3Menu.Begin(popupId);
+		if (!popup.IsOpen)
 		{
 			return;
 		}
 
-		M3Text.Draw(M3Fork.T("Columns"), M3TextStyle.Label);
-		ImGui.Separator();
+		M3Menu.Heading(M3Fork.T("Columns"));
 		foreach (var (key, label) in columns)
 		{
 			var visible = isVisible(key);
-			if (ImGui.Checkbox($"{label}##col_{key}", ref visible))
+			if (M3Widgets.LabeledCheckbox($"{label}##col_{key}", ref visible))
 			{
 				setVisible(key, visible);
 			}
@@ -89,10 +104,11 @@ public static class M3Table
 
 		if (hasHidden && resetAll != null)
 		{
-			ImGui.Separator();
-			if (ImGui.MenuItem(M3Fork.T("Show all columns")))
+			M3Menu.Divider();
+			if (M3Widgets.MenuItem("##col_show_all", M3Fork.T("Show all columns"), false, FontAwesomeIcon.Eye))
 			{
 				resetAll();
+				ImGui.CloseCurrentPopup();
 			}
 		}
 	}

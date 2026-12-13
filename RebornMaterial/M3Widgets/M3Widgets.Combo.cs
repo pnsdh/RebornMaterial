@@ -233,7 +233,7 @@ public static partial class M3Widgets
 		var height = ComboHeight;
 
 		var clicked = DisabledButton(id, new Vector2(MathF.Max(1f, width), height), enabled);
-		var mouseOver = ImGui.IsItemHovered(MouseOverFlags);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 		var hovered = IsHovered(enabled);
 		var held = enabled && ImGui.IsItemActive();
 		var min = ImGui.GetItemRectMin();
