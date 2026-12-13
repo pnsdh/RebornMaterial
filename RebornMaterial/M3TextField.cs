@@ -21,6 +21,8 @@ public static class M3TextField
 	public static bool Draw(string id, string hint, ref string text, float width, int maxLength, bool password, M3TextFieldStyle style, bool enabled = true,
 		string? supporting = null, bool error = false, FontAwesomeIcon leadingIcon = FontAwesomeIcon.None, ImGuiInputTextFlags flags = ImGuiInputTextFlags.None)
 	{
+		hint = M3Fork.T(hint); // Fork: translatable (M3Fork.T)
+		supporting = M3Fork.T(supporting); // Fork: translatable (M3Fork.T)
 		if (password)
 		{
 			flags |= ImGuiInputTextFlags.Password;

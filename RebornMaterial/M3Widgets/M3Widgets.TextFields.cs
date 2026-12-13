@@ -95,9 +95,11 @@ public static partial class M3Widgets
 
 	public static bool TextField(string id, string label, ref string text, float width, in M3TextFieldOptions options, out bool trailingPressed)
 	{
+		label = M3Fork.T(label); // Fork: translatable (M3Fork.T)
 		trailingPressed = false;
 		var maxLength = Math.Max(1, options.MaxLength);
 		var supporting = options.Supporting;
+		supporting = M3Fork.T(supporting); // Fork: translatable (M3Fork.T)
 		var error = options.Error;
 		var leadingIcon = options.LeadingIcon;
 		var enabled = options.Enabled;
@@ -290,6 +292,8 @@ public static partial class M3Widgets
 
 	public static bool TextArea(string id, string label, ref string text, Vector2 size, int maxLength = 2048, string? supporting = null, bool error = false, bool enabled = true, bool showCounter = false)
 	{
+		label = M3Fork.T(label); // Fork: translatable (M3Fork.T)
+		supporting = M3Fork.T(supporting); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var width = size.X > 0f ? size.X : MathF.Max(32f * scale, ImGui.GetContentRegionAvail().X);
