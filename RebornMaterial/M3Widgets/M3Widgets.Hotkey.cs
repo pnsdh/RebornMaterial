@@ -154,7 +154,7 @@ public static partial class M3Widgets
 		{
 			var diameter = height - (12f * scale);
 			ImGui.SetCursorScreenPos(new Vector2(max.X - clearWidth + ((clearWidth - diameter) * 0.5f), min.Y + ((height - diameter) * 0.5f)));
-			if (IconButton("##clear", FontAwesomeIcon.Times, M3Fork.T("Clear"), diameter: diameter, enabled: enabled))
+			if (IconButton("##clear", FontAwesomeIcon.Times, "Clear", diameter: diameter, enabled: enabled))
 			{
 				hotkey = M3Hotkey.None;
 				changed = true;

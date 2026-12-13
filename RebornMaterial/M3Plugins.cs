@@ -48,16 +48,16 @@ public static class M3Plugins
 	{
 		var ready = any ? AnyLoaded(plugins) : AllLoaded(plugins);
 		var text = new StringBuilder(any
-			? ready ? "Needs one of these plugins, and one is ready:" : "Needs one of these plugins installed and enabled:"
-			: ready ? "Everything this needs is installed and enabled:" : "Needs these plugins installed and enabled:");
+			? ready ? M3Fork.T("Needs one of these plugins, and one is ready:") : M3Fork.T("Needs one of these plugins installed and enabled:")
+			: ready ? M3Fork.T("Everything this needs is installed and enabled:") : M3Fork.T("Needs these plugins installed and enabled:"));
 
 		var loaded = Loaded();
 		for (var i = 0; i < plugins.Count; i++)
 		{
 			var plugin = plugins[i];
-			var state = !loaded.TryGetValue(plugin.InternalName, out var version) ? "not installed or disabled"
-				: plugin.MinVersion != null && version < plugin.MinVersion ? "outdated"
-				: "ready";
+			var state = !loaded.TryGetValue(plugin.InternalName, out var version) ? M3Fork.T("not installed or disabled")
+				: plugin.MinVersion != null && version < plugin.MinVersion ? M3Fork.T("outdated")
+				: M3Fork.T("ready");
 
 			text.Append("\n• ").Append(plugin.Name);
 			if (plugin.MinVersion != null)

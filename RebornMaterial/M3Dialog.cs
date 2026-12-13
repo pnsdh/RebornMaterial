@@ -21,6 +21,8 @@ public static class M3Dialog
 
 	public static Scope Begin(string id, string headline, string? supporting = null, FontAwesomeIcon icon = FontAwesomeIcon.None, float width = 360f, bool dismissible = true)
 	{
+		headline = M3Fork.T(headline); // Fork: translatable (M3Fork.T)
+		supporting = M3Fork.T(supporting); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 

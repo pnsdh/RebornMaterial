@@ -4,28 +4,11 @@ using Dalamud.Interface.ManagedFontAtlas;
 namespace RebornMaterial;
 
 /// <summary>
-/// Additions carried by the pnsdh fork of RebornMaterial (Korean / CJK use), kept in this one file so merges from
-/// upstream rarely touch them. Upstream files only call into here at a few points:
-/// <list type="bullet">
-/// <item>the type scale in <see cref="M3"/> keeps upstream's Axis game font, the Korean Axis at every size on the
-/// Korean Dalamud and Hangul from Dalamud's Noto elsewhere (<see cref="NewAxisFontHandle"/>), and is sized at
-/// ratios of the default font (fixed pixel sizes end up smaller than body text when the default font is large);</item>
-/// <item><see cref="M3Draw"/> draws icons with <see cref="IconFont"/>, which follows the text size, and centres
-/// them on the glyph's inked shape;</item>
-/// <item>navigation drawer items, tree rows and setting rows put leading icons in a fixed-width slot
-/// (<see cref="IconSlotWidth"/>), so their labels line up;</item>
-/// <item>a card title's icon is centred on the title line (<see cref="TitleIconTop"/>);</item>
-/// <item>the colour choices' custom swatch is drawn as a colour wheel, or ringed with hues, so it reads as the
-/// picker (<see cref="PickerSwatchMark"/>);</item>
-/// <item>the library's own strings go through <see cref="T"/>, so a plugin can translate them.</item>
-/// <item><see cref="M3ShellWindow"/> can keep its page scrollbar shown (<c>AlwaysShowScrollbar</c>), so rows do not shift
-/// sideways when the page grows long enough to scroll.</item>
-/// </list>
-/// A few upstream bugs are also fixed in place, marked <c>Fork:</c>: chart axis labels running into each other at
-/// the plot's edge, a bare <c>null</c> among <see cref="ImFontPtr"/> values becoming a null-pointer font, and a
-/// splitter snapping back to where it was right after a double-click reset it.
+/// Additions carried by the pnsdh fork of RebornMaterial (Korean / CJK use), kept in M3Fork*.cs so merges from
+/// upstream rarely touch them. Upstream files call into here only from lines marked <c>Fork:</c>; FORK.md at the
+/// repository root lists every change and how to merge upstream.
 /// </summary>
-public static class M3Fork
+public static partial class M3Fork
 {
 	// Type scale: upstream's pixel sizes over the 16px default font they were tuned for, as ratios of Dalamud's
 	// default font size (before the text size setting). Nothing goes below SmallestTextRatio: Hangul smaller than
@@ -43,14 +26,6 @@ public static class M3Fork
 	private static bool? _hasKrnAxis;
 	private static readonly Lock _lock = new();
 	private static readonly Dictionary<int, IFontHandle> _iconHandles = [];
-
-	/// <summary>
-	/// Translates the library's own built-in strings (tooltips such as "Clear search", placeholder text). Set it to
-	/// the plugin's translation function; it receives the English text and returns what to show.
-	/// Sentences that carry a value pass the format string (with <c>{0}</c>) and fill the value in afterwards, so
-	/// the key stays the same.
-	/// </summary>
-	public static Func<string, string>? Localize { get; set; }
 
 	/// <summary>Pixel size, before the text size setting, of the type scale step upstream sets at <paramref name="upstreamPx"/>.</summary>
 	internal static float TypeScalePx(float upstreamPx)
@@ -188,12 +163,6 @@ public static class M3Fork
 		return titleTop + ((lineHeight - M3Draw.MeasureIcon(icon).Y) * 0.5f);
 	}
 
-	/// <summary><paramref name="english"/> through <see cref="Localize"/>, or unchanged when none is set.</summary>
-	internal static string T(string english)
-	{
-		return Localize?.Invoke(english) ?? english;
-	}
-
 	/// <summary>
 	/// Marks the colour swatch at <paramref name="center"/> as the one that opens the colour picker. While it shows
 	/// no colour of its own, it becomes a colour wheel (hues around the edge, white in the middle); once it shows
@@ -264,7 +233,7 @@ public static class M3Fork
 			_iconHandles.Clear();
 		}
 
-		Localize = null;
+		ResetStrings();
 	}
 
 	private static ImFontPtr? Loaded(IFontHandle handle)

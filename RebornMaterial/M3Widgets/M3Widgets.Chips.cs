@@ -332,7 +332,7 @@ public static partial class M3Widgets
 
 		if (removeMouseOver && enabled)
 		{
-			M3Tooltip.Show($"Remove {label}");
+			M3Tooltip.Show(string.Format(M3Fork.T("Remove {0}"), label));
 		}
 		else if (bodyMouseOver || removeMouseOver)
 		{

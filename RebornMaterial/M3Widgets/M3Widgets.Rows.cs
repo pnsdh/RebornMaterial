@@ -189,7 +189,7 @@ public static partial class M3Widgets
 		if (canReset)
 		{
 			ImGui.SetCursorScreenPos(origin + new Vector2(swatch + M3.Space1, (controlSize.Y - resetSize) * 0.5f));
-			if (IconButton(RowParts(label, "_reset").Id, FontAwesomeIcon.Undo, M3Fork.T("Reset to default"), diameter: resetSize, enabled: enabled))
+			if (IconButton(RowParts(label, "_reset").Id, FontAwesomeIcon.Undo, "Reset to default", diameter: resetSize, enabled: enabled))
 			{
 				color = alpha ? defaultColor!.Value : defaultColor!.Value with { W = 1f };
 				changed = true;

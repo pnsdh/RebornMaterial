@@ -201,7 +201,7 @@ public static partial class M3Widgets
 		if (showPinned)
 		{
 			ImGui.SetCursorScreenPos(new Vector2(x, y));
-			unpinned = IconButton("##unpin", FontAwesomeIcon.Thumbtack, M3Fork.T("Unpin window"), tint: s.Primary) && !showClickthrough;
+			unpinned = IconButton("##unpin", FontAwesomeIcon.Thumbtack, "Unpin window", tint: s.Primary) && !showClickthrough;
 			x += buttonSize + gap;
 		}
 
@@ -226,7 +226,7 @@ public static partial class M3Widgets
 			}
 
 			ImGui.SetCursorScreenPos(ctMin);
-			unclickthrough = IconButton("##disable_ct", FontAwesomeIcon.MousePointer, M3Fork.T("Disable clickthrough"), tint: s.Primary);
+			unclickthrough = IconButton("##disable_ct", FontAwesomeIcon.MousePointer, "Disable clickthrough", tint: s.Primary);
 			x += buttonSize + gap;
 		}
 
@@ -234,7 +234,7 @@ public static partial class M3Widgets
 		if (showMenu)
 		{
 			ImGui.SetCursorScreenPos(new Vector2(x, y));
-			menuClicked = IconButton("##window_menu", FontAwesomeIcon.EllipsisV, M3Fork.T("Window options")) && !showClickthrough;
+			menuClicked = IconButton("##window_menu", FontAwesomeIcon.EllipsisV, "Window options") && !showClickthrough;
 			x += buttonSize + gap;
 		}
 
@@ -242,7 +242,7 @@ public static partial class M3Widgets
 		if (brand is not null)
 		{
 			ImGui.SetCursorScreenPos(new Vector2(x, y));
-			toggled = CaretButton("##minimize", -MathF.PI * 0.5f * minimized, minimized < 0.5f ? M3Fork.T("Minimize") : M3Fork.T("Restore")) && !showClickthrough;
+			toggled = CaretButton("##minimize", -MathF.PI * 0.5f * minimized, minimized < 0.5f ? "Minimize" : "Restore") && !showClickthrough;
 			x += buttonSize + gap;
 		}
 
@@ -250,7 +250,7 @@ public static partial class M3Widgets
 		if (showClose)
 		{
 			ImGui.SetCursorScreenPos(new Vector2(x, y));
-			closed = IconButton("##close", FontAwesomeIcon.Times, M3Fork.T(closeTooltip)) && !showClickthrough;
+			closed = IconButton("##close", FontAwesomeIcon.Times, closeTooltip) && !showClickthrough;
 		}
 
 		return showClickthrough ? -1 : result;

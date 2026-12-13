@@ -26,6 +26,8 @@ public static class M3Snackbar
 
 	public static void Show(string message, string? actionLabel = null, Action? onAction = null, float duration = ShortDuration, M3Severity severity = M3Severity.Neutral)
 	{
+		message = M3Fork.T(message); // Fork: translatable (M3Fork.T)
+		actionLabel = M3Fork.T(actionLabel); // Fork: translatable (M3Fork.T)
 		if (string.IsNullOrEmpty(message))
 		{
 			return;

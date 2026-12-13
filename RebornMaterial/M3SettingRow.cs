@@ -107,6 +107,8 @@ public static class M3SettingRow
 		IDalamudTextureWrap? leadingTexture = null,
 		float leadingTextureSize = 32f)
 	{
+		label = M3Fork.T(label); // Fork: translatable (M3Fork.T)
+		supporting = M3Fork.T(supporting); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var description = TakeDescription(label, ref supporting);
@@ -270,6 +272,8 @@ public static class M3SettingRow
 
 	public static bool NavigationRow(string id, string label, string? supporting, FontAwesomeIcon leadingIcon, FontAwesomeIcon trailingIcon, Vector4? accent = null, bool enabled = true)
 	{
+		label = M3Fork.T(label); // Fork: translatable (M3Fork.T)
+		supporting = M3Fork.T(supporting); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var tone = accent ?? s.Primary;

@@ -101,7 +101,7 @@ public static partial class M3Widgets
 			}
 
 			var typing = ImGuiP.GetActiveID() == ImGui.GetID("##search");
-			_ = SearchField("##search", M3Fork.T("Search"), ref query, ImGui.GetContentRegionAvail().X);
+			_ = SearchField("##search", "Search", ref query, ImGui.GetContentRegionAvail().X);
 			pickFirst = typing && (ImGui.IsKeyPressed(ImGuiKey.Enter) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter));
 			_comboQueries.Set(key, query);
 			ImGui.Dummy(new Vector2(0f, M3.Space1));
@@ -125,7 +125,7 @@ public static partial class M3Widgets
 
 		if (_comboMatches.Count == 0)
 		{
-			M3Text.Draw(query.Length > 0 ? M3Fork.T("No matches") : M3Fork.T("Nothing to pick"), M3TextStyle.Muted);
+			M3Text.Draw(query.Length > 0 ? "No matches" : "Nothing to pick", M3TextStyle.Muted);
 			return false;
 		}
 

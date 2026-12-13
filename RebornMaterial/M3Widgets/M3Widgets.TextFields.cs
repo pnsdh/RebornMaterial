@@ -6,6 +6,7 @@ public static partial class M3Widgets
 {
 	public static bool SearchField(string id, string hint, ref string text, float width, int maxLength = 128, bool busy = false, bool enabled = true)
 	{
+		hint = M3Fork.T(hint); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var height = M3.FitText(40f, 8f);
@@ -60,7 +61,7 @@ public static partial class M3Widgets
 		{
 			using var idScope = ImRaii.PushId(id);
 			ImGui.SetCursorScreenPos(new Vector2(max.X - clearWidth - (6f * scale), min.Y + ((height - (26f * scale)) * 0.5f)));
-			if (IconButton("##clear", FontAwesomeIcon.Times, M3Fork.T("Clear search"), diameter: 26f * scale, enabled: enabled))
+			if (IconButton("##clear", FontAwesomeIcon.Times, "Clear search", diameter: 26f * scale, enabled: enabled))
 			{
 				text = string.Empty;
 				changed = true;
@@ -229,7 +230,7 @@ public static partial class M3Widgets
 			{
 				actionX -= actionSize + (4f * scale);
 				ImGui.SetCursorScreenPos(new Vector2(actionX, min.Y + ((height - actionSize) * 0.5f)));
-				var tip = options.Password ? (revealed ? M3Fork.T("Hide") : M3Fork.T("Show")) : options.TrailingTooltip;
+				var tip = options.Password ? (revealed ? "Hide" : "Show") : options.TrailingTooltip;
 				if (IconButton("##trailing", trailingIcon, tip, diameter: actionSize, enabled: enabled))
 				{
 					if (options.Password)
@@ -247,7 +248,7 @@ public static partial class M3Widgets
 			{
 				actionX -= actionSize + (4f * scale);
 				ImGui.SetCursorScreenPos(new Vector2(actionX, min.Y + ((height - actionSize) * 0.5f)));
-				if (IconButton("##clear", FontAwesomeIcon.TimesCircle, M3Fork.T("Clear"), diameter: actionSize, enabled: enabled))
+				if (IconButton("##clear", FontAwesomeIcon.TimesCircle, "Clear", diameter: actionSize, enabled: enabled))
 				{
 					text = string.Empty;
 					changed = true;

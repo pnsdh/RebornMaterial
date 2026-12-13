@@ -80,6 +80,8 @@ public static class M3Card
 
 	public static Scope Begin(string id, string? title = null, FontAwesomeIcon icon = FontAwesomeIcon.None, Vector4? accent = null, M3CardStyle style = M3CardStyle.Filled, string? subtitle = null)
 	{
+		title = M3Fork.T(title); // Fork: translatable (M3Fork.T)
+		subtitle = M3Fork.T(subtitle); // Fork: translatable (M3Fork.T)
 		var scale = M3.Scale;
 		var tone = accent ?? M3.Scheme.Primary;
 
@@ -230,6 +232,7 @@ public static class M3ExpandableCard
 {
 	public static Scope Begin(string id, string title, ref bool expanded, FontAwesomeIcon icon = FontAwesomeIcon.None, Vector4? accent = null, string? badge = null, Vector4? badgeAccent = null, string? trailing = null)
 	{
+		title = M3Fork.T(title); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var tone = accent ?? s.Primary;

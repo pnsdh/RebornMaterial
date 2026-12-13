@@ -14,6 +14,7 @@ public static partial class M3Widgets
 	internal static bool MenuItemCore(string id, string label, bool selected, FontAwesomeIcon icon, bool enabled, string? shortcut, string? tooltip, IDalamudTextureWrap? texture, bool fit,
 		bool submenu = false, bool open = false)
 	{
+		label = M3Fork.T(label); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var height = MenuItemHeight;

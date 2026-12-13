@@ -53,7 +53,7 @@ public static class M3Table
 
 	public static bool ColumnVisibilityButton(string id, bool hasHidden = false, string popupId = ColumnVisibilityPopupId, string tooltip = "Choose columns")
 	{
-		var pressed = M3Widgets.IconButton(id, FontAwesomeIcon.Columns, M3Fork.T(tooltip), hasHidden ? M3ButtonStyle.Tonal : M3ButtonStyle.Text);
+		var pressed = M3Widgets.IconButton(id, FontAwesomeIcon.Columns, tooltip, hasHidden ? M3ButtonStyle.Tonal : M3ButtonStyle.Text);
 		if (pressed)
 		{
 			ImGui.OpenPopup(popupId);
@@ -92,7 +92,7 @@ public static class M3Table
 			return;
 		}
 
-		M3Menu.Heading(M3Fork.T("Columns"));
+		M3Menu.Heading("Columns");
 		foreach (var (key, label) in columns)
 		{
 			var visible = isVisible(key);
@@ -105,7 +105,7 @@ public static class M3Table
 		if (hasHidden && resetAll != null)
 		{
 			M3Menu.Divider();
-			if (M3Widgets.MenuItem("##col_show_all", M3Fork.T("Show all columns"), false, FontAwesomeIcon.Eye))
+			if (M3Widgets.MenuItem("##col_show_all", "Show all columns", false, FontAwesomeIcon.Eye))
 			{
 				resetAll();
 				ImGui.CloseCurrentPopup();

@@ -115,7 +115,7 @@ public static partial class M3Widgets
 			ImGui.SetCursorScreenPos(swatchMin);
 
 			var own = color;
-			var picked = ColorSwatch("custom", ref own, alpha: alpha, enabled: enabled, tooltip: matched ? M3Fork.T("Pick any colour") : M3Fork.T("Your own colour. Click to change it."));
+			var picked = ColorSwatch("custom", ref own, alpha: alpha, enabled: enabled, tooltip: matched ? "Pick any colour" : "Your own colour. Click to change it.");
 			var swatchHovered = enabled && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
 
 			// Fork: a colour wheel, or a ring of hues around the picked colour, so it reads as the picker.

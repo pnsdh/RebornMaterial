@@ -268,24 +268,24 @@ public sealed class M3WindowFold
 			return false;
 		}
 
-		if (window.AllowPinning && M3Menu.Item("##opt_pin", window.IsPinned ? M3Fork.T("Unpin window") : M3Fork.T("Pin window"), FontAwesomeIcon.Thumbtack, selected: window.IsPinned))
+		if (window.AllowPinning && M3Menu.Item("##opt_pin", window.IsPinned ? "Unpin window" : "Pin window", FontAwesomeIcon.Thumbtack, selected: window.IsPinned))
 		{
 			window.IsPinned = !window.IsPinned;
 		}
 
-		if (window.AllowClickthrough && M3Menu.Item("##opt_clickthrough", window.IsClickthrough ? M3Fork.T("Disable clickthrough") : M3Fork.T("Enable clickthrough"), FontAwesomeIcon.MousePointer, selected: window.IsClickthrough))
+		if (window.AllowClickthrough && M3Menu.Item("##opt_clickthrough", window.IsClickthrough ? "Disable clickthrough" : "Enable clickthrough", FontAwesomeIcon.MousePointer, selected: window.IsClickthrough))
 		{
 			window.IsClickthrough = !window.IsClickthrough;
 		}
 
 		if (!window.ForceMainWindow && !ImGuiHelpers.CheckIsWindowOnMainViewport()
-			&& M3Menu.Item("##opt_topmost", M3Fork.T("Always on top"), FontAwesomeIcon.ArrowUp, selected: window.IsTopMost))
+			&& M3Menu.Item("##opt_topmost", "Always on top", FontAwesomeIcon.ArrowUp, selected: window.IsTopMost))
 		{
 			window.IsTopMost = !window.IsTopMost;
 		}
 
 		M3Menu.Divider();
-		M3Menu.Heading(M3Fork.T("Opacity"));
+		M3Menu.Heading("Opacity");
 		var opacity = windowOpacity ?? 1f;
 		var pad = 12f * M3.Scale;
 		ImGui.SetCursorPosX(ImGui.GetCursorPosX() + pad);
@@ -294,14 +294,14 @@ public sealed class M3WindowFold
 			windowOpacity = opacity >= 0.995f ? null : opacity;
 		}
 
-		if (windowOpacity.HasValue && M3Menu.Item("##opt_reset_opacity", M3Fork.T("Reset opacity"), FontAwesomeIcon.Undo))
+		if (windowOpacity.HasValue && M3Menu.Item("##opt_reset_opacity", "Reset opacity", FontAwesomeIcon.Undo))
 		{
 			windowOpacity = null;
 		}
 
 		if (window.AllowBackgroundBlur)
 		{
-			M3Menu.Heading(M3Fork.T("Background blur"));
+			M3Menu.Heading("Background blur");
 			var blur = backgroundBlur ?? 0f;
 			ImGui.SetCursorPosX(ImGui.GetCursorPosX() + pad);
 			if (M3Widgets.Slider("##opt_blur", ref blur, 0f, 1f, $"{(int)MathF.Round(blur * 100f)}%", 160f * M3.Scale))
@@ -309,14 +309,14 @@ public sealed class M3WindowFold
 				backgroundBlur = blur <= 0.005f ? null : blur;
 			}
 
-			if (backgroundBlur.HasValue && M3Menu.Item("##opt_reset_blur", M3Fork.T("Reset blur"), FontAwesomeIcon.Undo))
+			if (backgroundBlur.HasValue && M3Menu.Item("##opt_reset_blur", "Reset blur", FontAwesomeIcon.Undo))
 			{
 				backgroundBlur = null;
 			}
 		}
 
 		M3Menu.Divider();
-		if (M3Menu.Item("##opt_reset", M3Fork.T("Reset size & position"), FontAwesomeIcon.Undo))
+		if (M3Menu.Item("##opt_reset", "Reset size & position", FontAwesomeIcon.Undo))
 		{
 			window.IsPinned = false;
 			window.IsClickthrough = false;

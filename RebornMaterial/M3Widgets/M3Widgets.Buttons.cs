@@ -40,6 +40,7 @@ public static partial class M3Widgets
 
 	public static float ButtonWidth(FontAwesomeIcon icon, string label, M3ButtonSize size, IDalamudTextureWrap? texture = null)
 	{
+		label = M3Fork.T(label); // Fork: translatable (M3Fork.T)
 		var scale = M3.Scale;
 		var compact = size == M3ButtonSize.ExtraSmall;
 		var width = (compact ? 12f : 24f) * scale * 2f;
@@ -89,6 +90,7 @@ public static partial class M3Widgets
 
 	public static bool Button(string id, string label, M3ButtonStyle style = M3ButtonStyle.Tonal, FontAwesomeIcon icon = FontAwesomeIcon.None, float? width = null, bool enabled = true, string? tooltip = null, Vector4? accent = null, IDalamudTextureWrap? texture = null, M3ButtonSize size = M3ButtonSize.Small)
 	{
+		label = M3Fork.T(label); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var height = ButtonHeightFor(size);
@@ -171,7 +173,7 @@ public static partial class M3Widgets
 
 	public static bool HoldButton(string id, string label, float seconds = 1f, M3ButtonStyle style = M3ButtonStyle.Danger, FontAwesomeIcon icon = FontAwesomeIcon.None, float? width = null, bool enabled = true, string? tooltip = null, M3ButtonSize size = M3ButtonSize.Small)
 	{
-		_ = Button(id, label, style, icon, width, enabled, tooltip ?? (enabled ? M3Fork.T("Hold to confirm") : null), size: size);
+		_ = Button(id, label, style, icon, width, enabled, tooltip ?? (enabled ? "Hold to confirm" : null), size: size);
 		var key = ImGuiP.GetItemID();
 		var active = enabled && ImGui.IsItemActive();
 

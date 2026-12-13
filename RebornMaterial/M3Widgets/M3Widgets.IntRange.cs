@@ -6,7 +6,7 @@ public static partial class M3Widgets
 	{
 		var (display, lowId) = RowParts(label, "_low");
 		var highId = RowParts(label, "_high").Id;
-		const string Separator = "to";
+		var Separator = M3Fork.T("to"); // Fork: translatable
 		var separatorWidth = ImGui.CalcTextSize(Separator).X;
 		var gap = M3.Space2;
 		var maxEach = MathF.Max(NumberFieldWidth(false, unit), (M3SettingRow.MaxControlWidth() - separatorWidth - (gap * 2f)) * 0.5f);

@@ -151,7 +151,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 
 	protected virtual bool SupportsSearch => false;
 
-	protected virtual string SearchHint => M3Fork.T("Search");
+	protected virtual string SearchHint => "Search";
 
 	// Fork: keeps the page scrollbar shown, so rows do not shift sideways when content grows past the window.
 	protected virtual bool AlwaysShowScrollbar => false;
@@ -351,7 +351,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 				var button = M3Widgets.IconButtonSize;
 				ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, (inner - button) * 0.5f));
 				var open = RailSearchOpen;
-				if (M3Widgets.IconToggle(_searchToggleId, FontAwesomeIcon.Search, ref open, open ? M3Fork.T("Close search") : SearchHint))
+				if (M3Widgets.IconToggle(_searchToggleId, FontAwesomeIcon.Search, ref open, open ? "Close search" : SearchHint))
 				{
 					if (open)
 					{
@@ -542,7 +542,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 
 	private void DrawTopAppBar(M3Page? page)
 	{
-		var pageTitle = Searching ? M3Fork.T("Search results") : page?.Label ?? _title;
+		var pageTitle = Searching ? "Search results" : page?.Label ?? _title;
 		var subtitle = Searching ? SearchSubtitle(_searchText) : page?.Description;
 
 		var clearSize = M3Widgets.IconButtonSize;
@@ -554,7 +554,7 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 		if (Searching)
 		{
 			ImGui.SetCursorScreenPos(bar.TrailingPosition(clearSize));
-			if (M3Widgets.IconButton(_clearSearchId, FontAwesomeIcon.Times, M3Fork.T("Clear search")))
+			if (M3Widgets.IconButton(_clearSearchId, FontAwesomeIcon.Times, "Clear search"))
 			{
 				ClearSearch();
 			}

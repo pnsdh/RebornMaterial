@@ -1,11 +1,13 @@
 name: Sync upstream
 
-# Keeps this fork on top of LTS-FFXIV/RebornMaterial. The fork's own changes are small and mostly live in
-# M3Fork.cs, so upstream usually merges cleanly:
+# Keeps this fork on top of LTS-FFXIV/RebornMaterial. The fork's own changes are small (M3Fork*.cs plus the lines
+# marked "Fork:", see FORK.md), so upstream usually merges cleanly:
 #   - clean merge that builds  -> pushed to main automatically
-#   - merge conflict           -> nothing pushed, an issue is opened to resolve it by hand
-#   - merge that doesn't build -> nothing pushed, an issue is opened
-#   - merge that can't be pushed (upstream touched a workflow file) -> an issue is opened
+#   - merge conflict           -> nothing pushed, the run fails
+#   - merge that doesn't build -> nothing pushed, the run fails
+#   - merge that can't be pushed (upstream touched a workflow file) -> the run fails
+#   - pushed, but upstream added strings the Korean table doesn't cover -> the run fails after pushing
+# A failed run is the alert (GitHub emails it); its summary says which case it was. Issues are off in this repo.
 # Runs daily and can be started by hand from the Actions tab.
 on:
   schedule:
@@ -14,13 +16,11 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 jobs:
   sync:
     runs-on: windows-latest
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       UPSTREAM: https://github.com/LTS-FFXIV/RebornMaterial.git
     steps:
       - name: Checkout
@@ -78,25 +78,30 @@ jobs:
         shell: bash
         run: git push origin HEAD:main
 
-      - name: Open an issue when the merge needs a hand
-        if: steps.merge.outputs.state == 'conflict' || (steps.merge.outputs.state == 'merged' && (steps.build.outcome != 'success' || steps.push.outcome != 'success'))
+      - name: Check translations
+        id: strings
+        if: steps.push.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/check-strings.py --github --strict
+
+      - name: Fail when the merge needs a hand
+        if: steps.merge.outputs.state == 'conflict' || (steps.merge.outputs.state == 'merged' && (steps.build.outcome != 'success' || steps.push.outcome != 'success' || steps.strings.outcome != 'success'))
         shell: bash
         run: |
-          gh label create upstream-sync --color FBCA04 --description "Upstream merge needs attention" 2>/dev/null || true
-          if [ -n "$(gh issue list --label upstream-sync --state open --json number -q '.[].number')" ]; then
-            echo "An upstream-sync issue is already open."
-            exit 0
-          fi
-
+          upstream="${{ steps.merge.outputs.upstream }}"
           if [ "${{ steps.merge.outputs.state }}" = "conflict" ]; then
-            title="Upstream ${{ steps.merge.outputs.upstream }} conflicts with the fork"
-            body="Merging upstream main (${{ steps.merge.outputs.upstream }}) into main conflicts in:"$'\n\n'"$(sed 's/^/- /' conflicts.txt)"$'\n\n'"Resolve locally: \`git fetch upstream && git merge upstream/main\`, keep the fork's changes (mostly in M3Fork.cs and the lines marked 'Fork:'), build, and push. Close this issue afterwards."
-          elif [ "${{ steps.build.outcome }}" = "success" ]; then
-            title="Upstream ${{ steps.merge.outputs.upstream }} merges and builds but could not be pushed"
-            body="The merge is clean and builds, but the push was refused. This usually means upstream changed a workflow file, which the automatic token may not push. Merge and push by hand: \`git fetch upstream && git merge upstream/main && git push\`. Close this issue afterwards."
+            message="Upstream $upstream conflicts with the fork in:"$'\n\n'"$(sed 's/^/- /' conflicts.txt)"$'\n\n'"Nothing was pushed. Merge by hand (see FORK.md), build, and push."
+          elif [ "${{ steps.build.outcome }}" != "success" ]; then
+            message="Upstream $upstream merges but the library no longer builds. Nothing was pushed; see the build step."
+          elif [ "${{ steps.push.outcome }}" != "success" ]; then
+            message="Upstream $upstream merges and builds, but the push was refused. This usually means upstream changed a workflow file, which the automatic token may not push. Merge and push by hand."
           else
-            title="Upstream ${{ steps.merge.outputs.upstream }} merges but does not build"
-            body="Merging upstream main (${{ steps.merge.outputs.upstream }}) is clean but the library no longer builds. See the workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"$'\n\n'"Close this issue once main is updated."
+            message="Upstream $upstream is merged and pushed, but it added strings the Korean table doesn't cover (see the warnings). Run tools/check-strings.py and follow FORK.md."
           fi
 
-          gh issue create --label upstream-sync --title "$title" --body "$body"
+          echo "$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          exit 1

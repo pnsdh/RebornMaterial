@@ -33,6 +33,7 @@ public static class M3Text
 {
 	public static void Draw(string text, M3TextStyle style = M3TextStyle.Body, bool wrap = false)
 	{
+		text = M3Fork.T(text); // Fork: translatable (M3Fork.T)
 		using var scope = Push(style);
 		if (wrap)
 		{
@@ -92,6 +93,7 @@ public static class M3Text
 
 	public static Vector2 Measure(string text, M3TextStyle style = M3TextStyle.Body)
 	{
+		text = M3Fork.T(text); // Fork: translatable (M3Fork.T)
 		var font = FontOf(style);
 		using var pushed = ImRaii.PushFont(font.GetValueOrDefault(), font.HasValue);
 		return ImGui.CalcTextSize(text);
@@ -129,6 +131,7 @@ public static class M3Text
 
 	public static void Draw(string text, M3TypeRole role, Vector4? color = null, bool wrap = false)
 	{
+		text = M3Fork.T(text); // Fork: translatable (M3Fork.T)
 		using var scope = Push(role, color);
 		if (wrap)
 		{
@@ -142,6 +145,7 @@ public static class M3Text
 
 	public static Vector2 Measure(string text, M3TypeRole role)
 	{
+		text = M3Fork.T(text); // Fork: translatable (M3Fork.T)
 		using var pushed = ImRaii.PushFont(M3.Font(role));
 		return ImGui.CalcTextSize(text);
 	}

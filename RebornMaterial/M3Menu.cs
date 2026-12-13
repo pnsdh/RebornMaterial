@@ -141,6 +141,7 @@ public static class M3Menu
 
 	public static void Heading(string text)
 	{
+		text = M3Fork.T(text); // Fork: translatable (M3Fork.T)
 		var scale = M3.Scale;
 		ImGui.Dummy(new Vector2(0f, 4f * scale));
 		ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (12f * scale));

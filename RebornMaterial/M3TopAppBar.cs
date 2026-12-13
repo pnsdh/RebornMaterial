@@ -6,6 +6,8 @@ public static class M3TopAppBar
 {
 	public static Scope Begin(string title, string? subtitle, int actionCount, in M3WindowBrand brand, float trailingWidth = 0f, float? gap = null, int minimumActions = 0, bool showClose = true, bool showPinned = false, bool showClickthrough = false, bool showMenu = false)
 	{
+		title = M3Fork.T(title); // Fork: translatable (M3Fork.T)
+		subtitle = M3Fork.T(subtitle); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var width = MathF.Max(64f * scale, ImGui.GetContentRegionAvail().X);

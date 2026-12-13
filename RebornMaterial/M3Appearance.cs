@@ -45,7 +45,7 @@ public static class M3Appearance
 	{
 		var presets = new List<M3ColorChoice>(StandardPresets.Length + 1)
 		{
-			new($"{defaultColorName} (default)", defaultColor with { W = 1f }),
+			new(string.Format(M3Fork.T("{0} (default)"), M3Fork.T(defaultColorName)), defaultColor with { W = 1f }),
 		};
 
 		foreach (var preset in StandardPresets)
@@ -94,7 +94,7 @@ public static class M3Appearance
 	{
 		var settings = M3.Settings;
 		var changed = false;
-		using (M3Card.Begin("appearance_theme", "Theme", FontAwesomeIcon.Palette, subtitle: $"Applies to every {pluginName} window."))
+		using (M3Card.Begin("appearance_theme", "Theme", FontAwesomeIcon.Palette, subtitle: string.Format(M3Fork.T("Applies to every {0} window."), pluginName)))
 		{
 			var accent = settings.UiAccentColor;
 			if (M3Widgets.RowColorChoices("Accent color", ref accent, presets,

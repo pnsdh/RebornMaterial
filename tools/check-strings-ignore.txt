@@ -1,0 +1,9 @@
+# Strings tools/check-strings.py reports that are never shown as text (ids, formats, log text, key names).
+# One per line, exactly as the script prints it.
+appearance
+custom
+search results
+%.2fx
+Ctrl+
+Shift+
+Alt+

@@ -142,6 +142,6 @@ public static partial class M3Widgets
 
 		var joined = string.Join(", ", names);
 		var room = width - (ComboTextInset * 2f) - ComboChevronWidth;
-		return names.Count > 1 && ImGui.CalcTextSize(joined).X > room ? $"{names.Count} selected" : joined;
+		return names.Count > 1 && ImGui.CalcTextSize(joined).X > room ? string.Format(M3Fork.T("{0} selected"), names.Count) : joined;
 	}
 }

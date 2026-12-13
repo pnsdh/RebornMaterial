@@ -93,6 +93,8 @@ public static partial class M3Widgets
 
 	public static bool Banner(string id, string message, M3Severity severity, FontAwesomeIcon icon, out bool hovered, string? actionLabel = null, string? tooltip = null)
 	{
+		message = M3Fork.T(message); // Fork: translatable (M3Fork.T)
+		actionLabel = M3Fork.T(actionLabel); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var accent = M3.Severity(severity);
@@ -150,6 +152,9 @@ public static partial class M3Widgets
 
 	public static bool EmptyState(string id, string headline, string? supporting = null, FontAwesomeIcon icon = FontAwesomeIcon.Inbox, string? actionLabel = null)
 	{
+		headline = M3Fork.T(headline); // Fork: translatable (M3Fork.T)
+		supporting = M3Fork.T(supporting); // Fork: translatable (M3Fork.T)
+		actionLabel = M3Fork.T(actionLabel); // Fork: translatable (M3Fork.T)
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var width = MathF.Max(64f * scale, ImGui.GetContentRegionAvail().X);

@@ -60,10 +60,9 @@ public static partial class M3Widgets
 		return true;
 	}
 
-	// Fork: the labels go through M3Fork.T at use, so the "Copy"/"Copied" defaults can be translated.
 	public static float CopyButtonWidth(string label = "Copy", string copiedLabel = "Copied")
 	{
-		return MathF.Max(ButtonWidth(FontAwesomeIcon.Copy, M3Fork.T(label)), ButtonWidth(FontAwesomeIcon.Check, M3Fork.T(copiedLabel)));
+		return MathF.Max(ButtonWidth(FontAwesomeIcon.Copy, label), ButtonWidth(FontAwesomeIcon.Check, copiedLabel));
 	}
 
 	public static bool CopyButton(string id, string text, string label = "Copy", string copiedLabel = "Copied", M3ButtonStyle style = M3ButtonStyle.Tonal, float? width = null, bool enabled = true, string? tooltip = null, string? snackbar = null)
@@ -72,7 +71,7 @@ public static partial class M3Widgets
 		var copied = IsShowingCopied(key);
 		var w = width ?? CopyButtonWidth(label, copiedLabel);
 
-		var pressed = Button(id, M3Fork.T(copied ? copiedLabel : label), style, copied ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy, w, enabled, tooltip);
+		var pressed = Button(id, copied ? copiedLabel : label, style, copied ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy, w, enabled, tooltip);
 		return pressed && Copy(key, text, snackbar);
 	}
 
@@ -81,7 +80,7 @@ public static partial class M3Widgets
 		var key = ImGui.GetID(id);
 		var copied = IsShowingCopied(key);
 
-		var pressed = IconButton(id, copied ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy, copied ? M3Fork.T("Copied") : tooltip is null ? null : M3Fork.T(tooltip), style, copied ? M3.Scheme.Success : null, diameter, enabled);
+		var pressed = IconButton(id, copied ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy, copied ? "Copied" : tooltip, style, copied ? M3.Scheme.Success : null, diameter, enabled);
 		return pressed && Copy(key, text, snackbar);
 	}
 

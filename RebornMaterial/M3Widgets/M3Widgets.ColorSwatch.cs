@@ -106,7 +106,7 @@ public static partial class M3Widgets
 		if (defaultColor is { } fallback)
 		{
 			ImGui.SameLine(0f, M3.Space2);
-			if (Button("##reset", M3Fork.T("Reset"), M3ButtonStyle.Text, FontAwesomeIcon.Undo, enabled: !SameColor(fallback, color, alpha)))
+			if (Button("##reset", "Reset", M3ButtonStyle.Text, FontAwesomeIcon.Undo, enabled: !SameColor(fallback, color, alpha)))
 			{
 				color = alpha ? fallback : fallback with { W = 1f };
 				changed = true;

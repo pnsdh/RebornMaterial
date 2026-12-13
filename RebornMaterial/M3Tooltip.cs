@@ -27,6 +27,8 @@ public static class M3Tooltip
 
 	public static void ShowRich(string? title, string text)
 	{
+		title = M3Fork.T(title); // Fork: translatable (M3Fork.T)
+		text = M3Fork.T(text); // Fork: translatable (M3Fork.T)
 		if (string.IsNullOrEmpty(text))
 		{
 			return;
@@ -52,6 +54,7 @@ public static class M3Tooltip
 
 	public static void Show(string? text)
 	{
+		text = M3Fork.T(text); // Fork: translatable (M3Fork.T)
 		if (string.IsNullOrEmpty(text))
 		{
 			return;

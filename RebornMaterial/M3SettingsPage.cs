@@ -143,7 +143,7 @@ public static class M3SettingsSearch
 	{
 		if (results.Count == 0)
 		{
-			M3Widgets.EmptyState("##m3_settings_search_empty", M3Fork.T("No settings found"), string.Format(M3Fork.T("Nothing matches \"{0}\". Try a shorter or different word."), text.Trim()),
+			M3Widgets.EmptyState("##m3_settings_search_empty", "No settings found", string.Format(M3Fork.T("Nothing matches \"{0}\". Try a shorter or different word."), text.Trim()),
 				FontAwesomeIcon.Search);
 			return null;
 		}

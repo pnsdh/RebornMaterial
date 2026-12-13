@@ -53,7 +53,7 @@ public static partial class M3Widgets
 		}
 		else if (any)
 		{
-			label = "Plugin missing";
+			label = M3Fork.T("Plugin missing");
 			for (var i = 0; i < plugins.Count; i++)
 			{
 				if (M3Plugins.IsLoaded(plugins[i]))
@@ -65,7 +65,7 @@ public static partial class M3Widgets
 		}
 		else
 		{
-			label = $"{plugins.Count} plugins";
+			label = string.Format(M3Fork.T("{0} plugins"), plugins.Count);
 		}
 
 		return (label, ready ? FontAwesomeIcon.Check : FontAwesomeIcon.Times, M3.Severity(ready ? M3Severity.Success : M3Severity.Error));
