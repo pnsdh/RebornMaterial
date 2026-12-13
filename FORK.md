@@ -1,63 +1,46 @@
-# The pnsdh fork of RebornMaterial
+# pnsdh 포크
 
-This is a fork of [LTS-FFXIV/RebornMaterial](https://github.com/LTS-FFXIV/RebornMaterial) for plugins used with Korean (and other CJK) text. It stays as close to upstream as it can, so that upstream merges in cleanly:
+[LTS-FFXIV/RebornMaterial](https://github.com/LTS-FFXIV/RebornMaterial)을 한국어 플러그인에서 쓰기 위한 포크입니다. 업스트림을 문제없이 받아오는 것을 우선으로 합니다.
 
-- The fork's own code is in `RebornMaterial/M3Fork*.cs`, which upstream never touches.
-- Upstream files change only where they have to. Those lines call into `M3Fork` or carry a `Fork:` comment. `git diff upstream/main -- RebornMaterial` shows every one of them.
+- 포크 코드는 `RebornMaterial/M3Fork*.cs`에 둡니다.
+- 원본 파일은 꼭 필요한 줄만 고치고, `M3Fork` 호출이나 `Fork:` 주석으로 표시합니다.
+- 원본과 다른 곳은 `git diff upstream/main -- RebornMaterial`로 모두 볼 수 있습니다.
 
-## Using it from a plugin
+## 플러그인에서 쓰는 법
 
-- **Language.** The library's own text (tooltips, menus, buttons, the appearance page and so on) comes in English and Korean. `M3Fork.Language` picks the language: `"ko"` or `"en"`. Left null, it follows Dalamud's UI language. A plugin with its own language setting should set it from that setting.
-- **Rewording library text.** `M3Fork.Localize` is asked before the built-in table. Return the text unchanged to keep the built-in wording.
-- **Library constants a plugin shows itself.** Pass constants such as `M3Appearance.PageLabel` through `M3Fork.T`, for example when building navigation pages.
-- **Fonts.** Call `M3Fork.PreloadFonts()` early, for example on the first draw. It builds the type scale before windows open, so they don't open in a stand-in font.
-- **Scrollbar.** Override `M3ShellWindow.AlwaysShowScrollbar` to keep the page scrollbar shown. Rows then don't shift sideways when a page grows long enough to scroll.
+- `M3Fork.Language`: 라이브러리 문구의 언어입니다. `"ko"`나 `"en"`을 넣고, 비워 두면 Dalamud UI 언어를 따릅니다.
+- `M3Fork.Localize`: 문구를 다르게 바꾸고 싶을 때 씁니다. 받은 문구를 그대로 돌려주면 내장 번역을 씁니다.
+- `M3Fork.T`: 플러그인이 직접 보여 주는 라이브러리 상수(`M3Appearance.PageLabel` 등)는 이것으로 감쌉니다.
+- `M3Fork.PreloadFonts()`: 첫 그리기 때 부르면 창이 임시 글꼴로 열리지 않습니다.
+- `M3ShellWindow.AlwaysShowScrollbar`: 켜 두면 스크롤바가 생길 때 행이 옆으로 밀리지 않습니다.
 
-## What the fork changes
+## 원본과 다른 점
 
-- **Fonts.** Titles, headlines and labels keep upstream's Axis game font.
-  - On the Korean Dalamud they're drawn in the game's Korean Axis (KrnAxis, Hangul included) at every size. Dalamud maps it from 14px up (only up to 24px before its November 2026 builds), so smaller sizes are shrunk from 14px.
-  - Without KrnAxis, Hangul is filled in from Dalamud's Noto.
-- **Type scale.**
-  - Each step is upstream's pixel size over its 16px default, taken as a ratio of Dalamud's default font size. Headings so never end up smaller than body text when the default font is large.
-  - Steps below body text never go under 0.85 of it, since small Hangul gets hard to read.
-  - The only change in `M3.cs` is `SizedFont`.
-- **Icons.**
-  - Icons use a Font Awesome font that follows the text size (`M3Fork.IconFont`).
-  - They're centred on the glyph's inked shape, not its advance box.
-  - Leading icons in navigation drawers, trees and setting rows sit in a fixed-width slot, so the labels after them line up.
-  - A card title's icon is centred on the title line.
-- **Strings.** Translation happens inside the shared widgets, not where upstream writes its text. Buttons, tooltips, menus, setting rows, cards, text, the top app bar, banners, empty states, dialogs, snackbars and search fields pass the text they're given through `M3Fork.T`. Each such entry point has one added line marked `Fork: translatable`.
-  - Upstream's plain English literals therefore need no change.
-  - Text built from pieces or carrying a value is wrapped where it is made, as a format string: `string.Format(M3Fork.T("Open {0}"), name)`.
-  - The Korean table is in `M3Fork.Strings.cs`.
-- **Colour picker.** The colour choices' custom swatch is drawn as a colour wheel, or ringed with hues once a colour of your own is picked. It then reads as the picker rather than another preset.
-- **Upstream fixes kept here.**
-  - Chart axis labels no longer run into each other at the plot's edge.
-  - A bare `null` among `ImFontPtr` values no longer becomes a null-pointer font. That font pushed the atlas default and ignored the text size.
-  - A splitter no longer snaps back to where it was right after a double-click resets it.
+- **글꼴:** 제목과 라벨은 원본처럼 Axis를 씁니다. 한국 Dalamud에서는 모든 크기를 KrnAxis로 그립니다.
+- **글자 크기:** 원본 px 크기를 기본 글꼴 크기에 대한 비율로 바꿨습니다. 본문보다 작은 글씨는 0.85배 밑으로 내려가지 않습니다.
+- **아이콘:** 글자 크기를 따라가고, 모양 기준으로 가운데에 놓입니다. 내비게이션, 트리, 설정 행의 아이콘은 같은 폭의 칸에 들어가서 라벨 위치가 맞습니다.
+- **번역:** 공통 위젯이 받은 문구를 `M3Fork.T`로 번역합니다. 그래서 원본의 영어 문구는 고칠 필요가 없습니다. 값이 들어가는 문장만 `string.Format(M3Fork.T("Open {0}"), name)`처럼 감쌉니다. 한국어 번역은 `M3Fork.Strings.cs`에 있습니다.
+- **색 고르기:** 직접 고르는 견본을 색상환으로 그립니다.
+- **버그 수정:** 차트 축 라벨 겹침, null 글꼴, 분할 경계 초기화 되돌아감을 고쳤습니다.
 
-## Merging upstream
+## 업스트림 병합
 
-`.github/workflows/sync-upstream.yaml` merges upstream every day. A clean merge that builds is pushed to `main`. Anything else fails the run, which GitHub emails about. The run's summary says why it failed.
+매일 자동으로 병합하고, 빌드되면 `main`에 push합니다. 다음 경우에는 실행이 실패해서 메일이 옵니다. 이유는 실행 요약에 나옵니다.
 
-The run fails in these cases:
+- 충돌이 났을 때
+- 빌드가 안 될 때
+- push가 거부됐을 때
+- push는 됐지만 번역 없는 문구가 생겼을 때
 
-- the merge conflicts
-- the merged library doesn't build
-- the push is refused
-- the merge was pushed, but upstream added strings the Korean table doesn't cover
+직접 병합할 때:
 
-To merge by hand:
+1. `git fetch upstream && git merge upstream/main`
+2. 충돌은 업스트림 코드를 받은 뒤 포크 줄(`M3Fork` 호출, `Fork:` 줄)을 다시 얹어서 풉니다.
+3. `python tools/check-strings.py`를 실행합니다. 나온 문구는 셋 중 하나로 처리합니다.
+   - 화면에 보이는 문구면 `M3Fork.Strings.cs`에 번역을 넣습니다.
+   - 보이지 않는 문구면 `tools/check-strings-ignore.txt`에 넣습니다.
+   - 값이 들어간 문구면 형식 문자열로 감쌉니다.
+4. `dotnet build -c Release RebornMaterial/RebornMaterial.csproj`
+5. `main`에 push합니다.
 
-1. Start the merge: `git fetch upstream && git merge upstream/main`.
-2. Resolve conflicts by taking upstream's version of the lines, then putting the fork's change back on top. The fork's change is the `M3Fork` call or the `Fork:` line. Don't keep the fork's older copy of upstream code.
-3. If upstream wrapped a plain literal in something new, check that it still reaches a translated entry point. Text built with `$"..."` around a value needs the format-string wrap.
-4. Run `python tools/check-strings.py` and handle each string it reports:
-   - Text that is shown: add its Korean to `M3Fork.Strings.cs`.
-   - Text that is never shown (an id, a format, a log line): add it to `tools/check-strings-ignore.txt`.
-   - Interpolated text: wrap it as a format string.
-5. Build: `dotnet build -c Release RebornMaterial/RebornMaterial.csproj`.
-6. Push `main`.
-
-The script only checks that the table has a translation. Text that still shows in English in game skips the shared widgets. Wrap it in `M3Fork.T` where it is drawn.
+인게임에서 영어로 남는 문구는 공통 위젯을 거치지 않는 문구입니다. 그리는 곳에서 `M3Fork.T`로 감싸면 됩니다.
