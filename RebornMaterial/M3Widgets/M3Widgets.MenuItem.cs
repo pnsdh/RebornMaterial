@@ -64,7 +64,7 @@ public static partial class M3Widgets
 		var display = fit ? M3Navigation.Truncate(label, room) : label;
 		var textSize = ImGui.CalcTextSize(display);
 		drawList.AddText(new Vector2(textX, min.Y + ((height - textSize.Y) * 0.5f)),
-			M3.U32(selected ? s.OnSecondaryContainer : s.OnSurface, 0.95f * dim), display);
+			M3.TextU32(selected ? s.OnSecondaryContainer : s.OnSurface, 0.95f * dim), display);
 
 		if (submenu)
 		{
@@ -77,7 +77,7 @@ public static partial class M3Widgets
 		{
 			var shortcutSize = ImGui.CalcTextSize(shortcut);
 			drawList.AddText(new Vector2(max.X - (12f * scale) - shortcutSize.X, min.Y + ((height - shortcutSize.Y) * 0.5f)),
-				M3.U32(s.OnSurfaceVariant, 0.85f * dim), shortcut);
+				M3.TextU32(s.OnSurfaceVariant, 0.85f * dim), shortcut);
 		}
 
 		M3Draw.FocusRing(min, max, M3.ShapeSmall);

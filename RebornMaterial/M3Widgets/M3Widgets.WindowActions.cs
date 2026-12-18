@@ -357,7 +357,7 @@ public static partial class M3Widgets
 
 		using var font = ImRaii.PushFont(M3.TitleMedium);
 		var labelSize = ImGui.CalcTextSize(brand.Label);
-		drawList.AddText(new Vector2(logoMax.X + (8f * scale), origin.Y + ((height - labelSize.Y) * 0.5f)), M3.U32(s.OnSurface), brand.Label);
+		drawList.AddText(new Vector2(logoMax.X + (8f * scale), origin.Y + ((height - labelSize.Y) * 0.5f)), M3.TextU32(s.OnSurface), brand.Label);
 	}
 
 	private static bool CaretButton(string id, float angle, string? tooltip)

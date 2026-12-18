@@ -135,7 +135,7 @@ public static class M3SettingRow
 		var supportingHeight = 0f;
 		if (!string.IsNullOrEmpty(supporting))
 		{
-			using var font = ImRaii.PushFont(M3.LabelSmall);
+			using var font = ImRaii.PushFont(M3.SupportingFont);
 			supportingHeight = ImGui.CalcTextSize(supporting, false, innerWidth).Y + (4f * scale);
 		}
 
@@ -188,11 +188,11 @@ public static class M3SettingRow
 
 		if (!string.IsNullOrEmpty(supporting))
 		{
-			using var font = ImRaii.PushFont(M3.LabelSmall);
+			using var font = ImRaii.PushFont(M3.SupportingFont);
 			_ = M3Draw.WrappedText(supporting,
 				new Vector2(textLeft, min.Y + PaddingY + headlineHeight + (4f * scale)),
 				innerWidth,
-				M3.Alpha(s.OnSurfaceVariant, disabled ? M3.DisabledContent : 0.88f));
+				M3.Alpha(s.OnSurfaceVariant, disabled ? M3.DisabledContent : 1f));
 		}
 
 		var controlPosition = controlBelow
@@ -288,7 +288,7 @@ public static class M3SettingRow
 		var supportingHeight = 0f;
 		if (!string.IsNullOrEmpty(supporting))
 		{
-			using var font = ImRaii.PushFont(M3.LabelSmall);
+			using var font = ImRaii.PushFont(M3.SupportingFont);
 			supportingHeight = ImGui.CalcTextSize(supporting, false, textWidth).Y + (4f * scale);
 		}
 
@@ -331,9 +331,9 @@ public static class M3SettingRow
 
 		if (!string.IsNullOrEmpty(supporting))
 		{
-			using var font = ImRaii.PushFont(M3.LabelSmall);
+			using var font = ImRaii.PushFont(M3.SupportingFont);
 			_ = M3Draw.WrappedText(supporting, new Vector2(textLeft, min.Y + PaddingY + labelSize.Y + (4f * scale)), textWidth,
-				M3.Alpha(s.OnSurfaceVariant, 0.85f * dim));
+				M3.Alpha(s.OnSurfaceVariant, dim));
 		}
 
 		if (trailingIcon != FontAwesomeIcon.None)

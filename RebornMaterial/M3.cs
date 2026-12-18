@@ -12,7 +12,11 @@ public static class M3
 
 	private static Vector4 _configuredSeed = DefaultSeed;
 	private static bool _configuredLight;
+	private static int _configuredContrast;
 	private static M3Scheme _scheme = M3Scheme.FromSeed(DefaultSeed);
+	private static readonly Dictionary<int, M3Scheme> _contrastSchemes = [];
+
+	private static float _windowOpacity = 1f;
 
 	private static float _windowScale = 1f;
 
@@ -31,7 +35,7 @@ public static class M3
 
 	private const int MaxCustomColors = 128;
 	private static readonly Dictionary<(Vector4 Color, bool Harmonize), M3ColorRoles> _customColors = [];
-	private static M3Scheme? _customColorScheme;
+	private static (Vector4 Primary, bool Light)? _customColorKey;
 
 	public static IM3Settings Settings { get; set; } = new M3Settings();
 
@@ -69,6 +73,7 @@ public static class M3
 		M3Plugins.Invalidate();
 		M3FoldWindow.ResetSnackbarHost();
 		M3Fonts.DisposeAll();
+		M3Fonts.ResetExtraGlyphs();
 		M3Fork.DisposeAll();
 		M3Snackbar.Clear();
 		M3Motion.Reset();
@@ -82,10 +87,13 @@ public static class M3
 		M3Style.Reset();
 		M3Tooltip.Handler = null;
 		_customColors.Clear();
-		_customColorScheme = null;
+		_customColorKey = null;
 		_configuredSeed = DefaultSeed;
 		_configuredLight = false;
+		_configuredContrast = 0;
+		_contrastSchemes.Clear();
 		_scheme = M3Scheme.FromSeed(DefaultSeed);
+		_windowOpacity = 1f;
 		_windowScale = 1f;
 		_textScale = 1f;
 		_elementScale = 1f;
@@ -203,17 +211,80 @@ public static class M3
 			}
 
 			var light = Settings.UiLightTheme;
+			var contrast = (int)MathF.Round(EffectiveTextContrast * ContrastSteps);
 			if (seed.X != _configuredSeed.X || seed.Y != _configuredSeed.Y || seed.Z != _configuredSeed.Z || light != _configuredLight)
 			{
 				_configuredSeed = seed;
 				_configuredLight = light;
+				_contrastSchemes.Clear();
+				_configuredContrast = -1;
+			}
 
-				M3ColorMath.ToLch(seed, out var lightness, out var chroma, out _);
-				_scheme = M3Scheme.FromSeed(!float.IsFinite(lightness) || !float.IsFinite(chroma) || lightness < 5f || chroma < 2f ? DefaultSeed : seed, light);
+			if (contrast != _configuredContrast)
+			{
+				_configuredContrast = contrast;
+				if (!_contrastSchemes.TryGetValue(contrast, out var scheme))
+				{
+					scheme = M3Scheme.FromSeed(seed, light, contrast / (float)ContrastSteps);
+					_contrastSchemes[contrast] = scheme;
+				}
+
+				_scheme = scheme;
 			}
 
 			return _scheme;
 		}
+	}
+
+	private const int ContrastSteps = 20;
+
+	public const float MinTextContrast = 0f;
+	public const float MaxTextContrast = 1f;
+
+	public static float TextContrast
+	{
+		get
+		{
+			var value = Settings.UiTextContrast;
+			return float.IsFinite(value) ? Math.Clamp(value, MinTextContrast, MaxTextContrast) : 0f;
+		}
+	}
+
+	public static float WindowOpacity => _windowOpacity;
+
+	public static float EffectiveTextContrast => MathF.Max(TextContrast, 1f - _windowOpacity);
+
+	internal static float SwapWindowOpacity(float opacity)
+	{
+		var previous = _windowOpacity;
+		_windowOpacity = float.IsFinite(opacity) ? Math.Clamp(opacity, 0.1f, 1f) : 1f;
+		return previous;
+	}
+
+	public static float TextAlpha(float alpha)
+	{
+		alpha = Math.Clamp(alpha, 0f, 1f);
+		return alpha < DisabledContent + 0.1f ? alpha : float.Lerp(alpha, 1f, EffectiveTextContrast);
+	}
+
+	public static Vector4 TextColor(Vector4 color)
+	{
+		return color with { W = TextAlpha(color.W) / _windowOpacity };
+	}
+
+	public static Vector4 TextColor(Vector4 color, float alpha)
+	{
+		return TextColor(color with { W = alpha });
+	}
+
+	public static uint TextU32(Vector4 color)
+	{
+		return ImGui.GetColorU32(TextColor(color));
+	}
+
+	public static uint TextU32(Vector4 color, float alpha)
+	{
+		return ImGui.GetColorU32(TextColor(color, alpha));
 	}
 
 	public static float ShapeNone => 0f;
@@ -258,6 +329,7 @@ public static class M3
 	public static ImFontPtr LabelLarge => SizedFont(14f);
 	public static ImFontPtr LabelMedium => SizedFont(12f);
 	public static ImFontPtr LabelSmall => SizedFont(11f);
+	public static ImFontPtr SupportingFont => BodySmall;
 
 	// Fork: a ratio of the default font (upstream's size over its 16px default, small text raised; see M3Fork), so
 	// it follows the default font and the global scale the way body text does.
@@ -290,7 +362,7 @@ public static class M3
 
 	public static FontScope PushBody()
 	{
-		if (_pushedBodyDepth == 0 && MathF.Abs(TextScale - 1f) < 0.005f)
+		if (_pushedBodyDepth == 0 && MathF.Abs(TextScale - 1f) < 0.005f && !M3Fonts.HasExtraGlyphs)
 		{
 			return default;
 		}
@@ -355,8 +427,19 @@ public static class M3
 
 	public static Vector4 Harmonize(Vector4 color)
 	{
+		var scheme = Scheme;
+		if (scheme.IsNeutral)
+		{
+			return color;
+		}
+
 		M3ColorMath.ToLch(color, out var lightness, out var chroma, out var hue);
-		M3ColorMath.ToLch(Scheme.Primary, out _, out _, out var target);
+		if (chroma < CorePalette.NeutralChromaThreshold)
+		{
+			return color;
+		}
+
+		M3ColorMath.ToLch(scheme.Primary, out _, out _, out var target);
 
 		var difference = M3ColorMath.WrapHue(target - hue + 180f) - 180f;
 		var turn = MathF.Min(MathF.Abs(difference) * 0.5f, 15f) * MathF.Sign(difference);
@@ -366,10 +449,11 @@ public static class M3
 	public static M3ColorRoles CustomColor(Vector4 color, bool harmonize = true)
 	{
 		var scheme = Scheme;
-		if (!ReferenceEquals(_customColorScheme, scheme) || _customColors.Count >= MaxCustomColors)
+		var key = (scheme.Primary, scheme.IsLight);
+		if (_customColorKey != key || _customColors.Count >= MaxCustomColors)
 		{
 			_customColors.Clear();
-			_customColorScheme = scheme;
+			_customColorKey = key;
 		}
 
 		if (_customColors.TryGetValue((color, harmonize), out var cached))
@@ -379,7 +463,7 @@ public static class M3
 
 		var source = harmonize ? Harmonize(color) : color;
 		M3ColorMath.ToLch(source, out _, out var chroma, out var hue);
-		var palette = new TonalPalette(hue, MathF.Max(chroma, 16f));
+		var palette = chroma < CorePalette.NeutralChromaThreshold ? new TonalPalette(0f, 0f) : new TonalPalette(hue, MathF.Max(chroma, 16f));
 		var roles = scheme.IsLight
 			? new M3ColorRoles(palette[40], palette[100], palette[90], palette[10])
 			: new M3ColorRoles(palette[80], palette[20], palette[30], palette[90]);

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Dalamud.Interface.Textures.TextureWraps;
 
 namespace RebornMaterial;
@@ -7,7 +8,14 @@ public static partial class M3Widgets
 	public static M3Menu.Scope BeginCombo(string id, string preview, float width, bool enabled = true, string? tooltip = null, bool placeholder = false, IDalamudTextureWrap? icon = null, float? popupWidth = null)
 	{
 		var scale = M3.Scale;
-		var popupId = $"{id}##m3_combo_menu";
+		var key = ImGui.GetID(id);
+		if (!_comboPopupIds.TryGet(key, out var entry) || entry.Id != id)
+		{
+			entry = (id, $"{id}##m3_combo_menu");
+			_comboPopupIds.Set(key, entry);
+		}
+
+		var popupId = entry.Popup;
 		var open = ImGui.IsPopupOpen(popupId);
 		if (DrawDropdownField(id, preview, width, open, placeholder, icon, enabled, tooltip))
 		{
@@ -32,8 +40,16 @@ public static partial class M3Widgets
 
 	public static bool MultiCombo(string id, IReadOnlyList<string> items, ISet<int> selected, float width, string emptyText = "None", bool enabled = true, string? tooltip = null)
 	{
-		var preview = MultiPreview(items, selected, emptyText, width);
-		using var menu = BeginCombo(id, preview, width, enabled, tooltip, selected.Count == 0);
+		var names = PreviewFor(id);
+		for (var i = 0; i < items.Count; i++)
+		{
+			if (selected.Contains(i))
+			{
+				names.Add(items[i]);
+			}
+		}
+
+		using var menu = BeginCombo(id, names.Display(emptyText, width), width, enabled, tooltip, names.Count == 0);
 		if (!menu.IsOpen)
 		{
 			return false;
@@ -68,18 +84,18 @@ public static partial class M3Widgets
 		where T : struct, Enum
 	{
 		var values = EnumValues<T>.All;
-		var bits = Convert.ToUInt64(value, System.Globalization.CultureInfo.InvariantCulture);
-		var names = new List<string>();
+		var bits = FlagBits(value);
+		var names = PreviewFor(id);
 		for (var i = 0; i < values.Length; i++)
 		{
-			var flag = Convert.ToUInt64(values[i], System.Globalization.CultureInfo.InvariantCulture);
+			var flag = FlagBits(values[i]);
 			if (IsSingleFlag(flag) && (bits & flag) == flag)
 			{
 				names.Add(itemLabel?.Invoke(values[i]) ?? EnumValues<T>.Labels[i]);
 			}
 		}
 
-		var preview = JoinPreview(names, emptyText, width);
+		var preview = names.Display(emptyText, width);
 		using var menu = BeginCombo(id, preview, width, enabled, tooltip, names.Count == 0);
 		if (!menu.IsOpen)
 		{
@@ -89,7 +105,7 @@ public static partial class M3Widgets
 		var changed = false;
 		for (var i = 0; i < values.Length; i++)
 		{
-			var flag = Convert.ToUInt64(values[i], System.Globalization.CultureInfo.InvariantCulture);
+			var flag = FlagBits(values[i]);
 			if (!IsSingleFlag(flag))
 			{
 				continue;
@@ -119,29 +135,73 @@ public static partial class M3Widgets
 		return flag != 0 && (flag & (flag - 1)) == 0;
 	}
 
-	private static string MultiPreview(IReadOnlyList<string> items, ISet<int> selected, string emptyText, float width)
+	private static ulong FlagBits<T>(T value) where T : struct, Enum
 	{
-		var names = new List<string>(selected.Count);
-		for (var i = 0; i < items.Count; i++)
+		return Unsafe.SizeOf<T>() switch
 		{
-			if (selected.Contains(i))
-			{
-				names.Add(items[i]);
-			}
-		}
-
-		return JoinPreview(names, emptyText, width);
+			1 => Unsafe.BitCast<T, byte>(value),
+			2 => Unsafe.BitCast<T, ushort>(value),
+			4 => Unsafe.BitCast<T, uint>(value),
+			8 => Unsafe.BitCast<T, ulong>(value),
+			_ => throw new NotSupportedException(),
+		};
 	}
 
-	private static string JoinPreview(List<string> names, string emptyText, float width)
+	private static readonly M3FrameCache<(string Id, string Popup)> _comboPopupIds = new(128);
+	private static readonly M3FrameCache<ComboPreview> _comboPreviews = new(128);
+
+	private static ComboPreview PreviewFor(string id)
 	{
-		if (names.Count == 0)
+		var key = ImGui.GetID(id);
+		if (!_comboPreviews.TryGet(key, out var preview))
 		{
-			return M3Fork.T(emptyText);
+			preview = new ComboPreview();
+			_comboPreviews.Set(key, preview);
 		}
 
-		var joined = string.Join(", ", names);
-		var room = width - (ComboTextInset * 2f) - ComboChevronWidth;
-		return names.Count > 1 && ImGui.CalcTextSize(joined).X > room ? string.Format(M3Fork.T("{0} selected"), names.Count) : joined;
+		preview.Count = 0;
+		return preview;
+	}
+
+	private sealed class ComboPreview
+	{
+		private readonly List<string> _names = [];
+		private string? _joined;
+		private string? _summary;
+		public int Count;
+
+		public void Add(string name)
+		{
+			if (Count == _names.Count)
+			{
+				_names.Add(name);
+				_joined = _summary = null;
+			}
+			else if (_names[Count] != name)
+			{
+				_names[Count] = name;
+				_joined = null;
+			}
+
+			Count++;
+		}
+
+		public string Display(string emptyText, float width)
+		{
+			if (Count < _names.Count)
+			{
+				_names.RemoveRange(Count, _names.Count - Count);
+				_joined = _summary = null;
+			}
+
+			if (Count == 0)
+			{
+				return M3Fork.T(emptyText);
+			}
+
+			_joined ??= string.Join(", ", _names);
+			var room = width - (ComboTextInset * 2f) - ComboChevronWidth;
+			return Count > 1 && ImGui.CalcTextSize(_joined).X > room ? (_summary = string.Format(M3Fork.T("{0} selected"), Count)) : _joined;
+		}
 	}
 }

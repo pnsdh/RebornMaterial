@@ -91,6 +91,90 @@ public static partial class M3Widgets
 		return hidden < 0 ? label : label.AsSpan(0, hidden);
 	}
 
+	private readonly record struct NumericFormat(int Start, int End, char Specifier, int Width, int Precision, bool Left, bool Zero, char Sign);
+
+	private static bool TryParseFormat(string? format, out NumericFormat parsed)
+	{
+		parsed = default;
+		if (string.IsNullOrEmpty(format) || format.Contains('\0'))
+		{
+			return false;
+		}
+
+		for (var i = 0; i < format.Length; i++)
+		{
+			if (format[i] != '%')
+			{
+				continue;
+			}
+
+			var start = i++;
+			if (i < format.Length && format[i] == '%')
+			{
+				continue;
+			}
+
+			if (parsed.End != 0)
+			{
+				return false;
+			}
+
+			var left = false;
+			var zero = false;
+			var sign = '\0';
+			while (i < format.Length && format[i] is '-' or '+' or ' ' or '0')
+			{
+				left |= format[i] == '-';
+				zero |= format[i] == '0';
+				if (format[i] == '+' || (format[i] == ' ' && sign == '\0'))
+				{
+					sign = format[i];
+				}
+
+				i++;
+			}
+
+			var width = 0;
+			while (i < format.Length && char.IsAsciiDigit(format[i]))
+			{
+				width = (width * 10) + (format[i++] - '0');
+				if (width > 64)
+				{
+					return false;
+				}
+			}
+
+			var precision = 6;
+			if (i < format.Length && format[i] == '.')
+			{
+				i++;
+				precision = 0;
+				while (i < format.Length && char.IsAsciiDigit(format[i]))
+				{
+					precision = (precision * 10) + (format[i++] - '0');
+					if (precision > 15)
+					{
+						return false;
+					}
+				}
+			}
+
+			if (i >= format.Length || i - start >= 16 || format[i] is not ('f' or 'F' or 'g' or 'G' or 'e' or 'E' or 'd' or 'i' or 'u'))
+			{
+				return false;
+			}
+
+			parsed = new(start, i + 1, format[i], width, precision, left, zero, sign);
+		}
+
+		return parsed.End != 0;
+	}
+
+	private static string NativeFloatFormat(string? format)
+	{
+		return TryParseFormat(format, out var parsed) && parsed.Specifier is not ('d' or 'i' or 'u') ? format! : "%.2f";
+	}
+
 	internal static string FormatValue(string format, float value)
 	{
 		if (!float.IsFinite(value))
@@ -98,114 +182,55 @@ public static partial class M3Widgets
 			return "-";
 		}
 
-		if (string.IsNullOrEmpty(format))
+		if (!TryParseFormat(format, out var parsed))
 		{
-			return value.ToString("0.##", CultureInfo.InvariantCulture);
+			return value.ToString("F2", CultureInfo.InvariantCulture);
 		}
 
-		var percent = -1;
-		for (var i = 0; i < format.Length - 1; i++)
+		Span<char> buffer = stackalloc char[64];
+		int length;
+		if (parsed.Specifier is 'd' or 'i' or 'u')
 		{
-			if (format[i] != '%')
+			_ = ((int)value).TryFormat(buffer, out length, provider: CultureInfo.InvariantCulture);
+		}
+		else
+		{
+			Span<char> spec = stackalloc char[3];
+			spec[0] = parsed.Specifier;
+			var precision = parsed.Specifier is 'g' or 'G' ? Math.Max(1, parsed.Precision) : parsed.Precision;
+			_ = precision.TryFormat(spec[1..], out var digits, provider: CultureInfo.InvariantCulture);
+			if (!value.TryFormat(buffer, out length, spec[..(digits + 1)], CultureInfo.InvariantCulture))
 			{
-				continue;
+				return value.ToString("F2", CultureInfo.InvariantCulture);
 			}
 
-			if (format[i + 1] == '%')
+			if (parsed.Specifier is 'e' or 'E' && buffer[length - 3] == '0')
 			{
-				i++;
-				continue;
-			}
-
-			percent = i;
-			break;
-		}
-
-		if (percent < 0)
-		{
-			return Unescape(format);
-		}
-
-		var cursor = percent + 1;
-		var digits = 0;
-		var hasDigits = false;
-		var width = 0;
-		var zeroPad = false;
-		var leftAlign = false;
-		var plus = false;
-
-		while (cursor < format.Length && format[cursor] is '-' or '+' or ' ' or '#' or '0')
-		{
-			var flag = format[cursor];
-			plus |= flag == '+';
-			leftAlign |= flag == '-';
-			zeroPad |= flag == '0';
-			cursor++;
-		}
-
-		while (cursor < format.Length && char.IsAsciiDigit(format[cursor]))
-		{
-			width = Math.Min(64, (width * 10) + (format[cursor] - '0'));
-			cursor++;
-		}
-
-		if (cursor < format.Length && format[cursor] == '.')
-		{
-			cursor++;
-			while (cursor < format.Length && char.IsAsciiDigit(format[cursor]))
-			{
-				digits = Math.Min(15, (digits * 10) + (format[cursor] - '0'));
-				cursor++;
-				hasDigits = true;
+				buffer[(length - 2)..length].CopyTo(buffer[(length - 3)..]);
+				length--;
 			}
 		}
 
-		while (cursor < format.Length && format[cursor] is 'l' or 'h')
+		var sign = buffer[0] == '-' ? '-' : parsed.Sign;
+		var number = buffer[(buffer[0] == '-' ? 1 : 0)..length];
+		var signLength = sign == '\0' ? 0 : 1;
+		var padding = Math.Max(0, parsed.Width - number.Length - signLength);
+		Span<char> result = stackalloc char[64];
+		result.Fill(' ');
+		var offset = parsed.Left || parsed.Zero ? 0 : padding;
+		if (signLength != 0)
 		{
-			cursor++;
+			result[offset++] = sign;
 		}
 
-		if (cursor >= format.Length)
+		if (parsed.Zero && !parsed.Left)
 		{
-			return Unescape(format);
+			result.Slice(offset, padding).Fill('0');
+			offset += padding;
 		}
 
-		var specifier = format[cursor];
-		var rendered = specifier switch
-		{
-			'f' or 'F' => value.ToString($"F{(hasDigits ? digits : 3)}", CultureInfo.InvariantCulture),
-			'g' or 'G' => value.ToString($"G{(hasDigits ? Math.Max(1, digits) : 6)}", CultureInfo.InvariantCulture),
-			'd' or 'i' or 'u' => ((long)Math.Clamp(Math.Truncate(value), int.MinValue, int.MaxValue)).ToString(CultureInfo.InvariantCulture),
-			_ => null,
-		};
-
-		if (rendered == null)
-		{
-			return Unescape(format);
-		}
-
-		if (plus && value >= 0f && !rendered.StartsWith('-'))
-		{
-			rendered = "+" + rendered;
-		}
-
-		if (width > rendered.Length)
-		{
-			if (leftAlign)
-			{
-				rendered = rendered.PadRight(width, ' ');
-			}
-			else if (zeroPad && (rendered[0] is '-' or '+'))
-			{
-				rendered = rendered[0] + rendered[1..].PadLeft(width - 1, '0');
-			}
-			else
-			{
-				rendered = rendered.PadLeft(width, zeroPad ? '0' : ' ');
-			}
-		}
-
-		return Unescape(string.Concat(format.AsSpan(0, percent), rendered, format.AsSpan(cursor + 1)));
+		number.CopyTo(result[offset..]);
+		return Unescape(string.Concat(format.AsSpan(0, parsed.Start), result[..(number.Length + signLength + padding)], format.AsSpan(parsed.End)));
 	}
 
 	private static string Unescape(string text)

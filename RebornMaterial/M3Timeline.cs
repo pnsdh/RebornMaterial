@@ -634,7 +634,7 @@ public sealed class M3Timeline
 			if (!string.IsNullOrEmpty(band.Label) && x1 - x0 > 24f * scale)
 			{
 				var text = M3Navigation.Truncate(band.Label, x1 - x0 - (8f * scale));
-				drawList.AddText(new Vector2(x0 + (4f * scale), bottom - smallLine - (2f * scale)), M3.U32(M3.Alpha(band.Color, 1f), 0.9f), text);
+				drawList.AddText(new Vector2(x0 + (4f * scale), bottom - smallLine - (2f * scale)), M3.TextU32(M3.Alpha(band.Color, 1f), 0.9f), text);
 			}
 		}
 	}
@@ -652,7 +652,7 @@ public sealed class M3Timeline
 			var text = Label(tick, step);
 			var size = ImGui.CalcTextSize(text);
 			var left = Math.Clamp(x - (size.X * 0.5f), plotLeft, plotRight - size.X);
-			drawList.AddText(new Vector2(left, top + (2f * scale)), M3.U32(s.OnSurfaceVariant), text);
+			drawList.AddText(new Vector2(left, top + (2f * scale)), M3.TextU32(s.OnSurfaceVariant), text);
 		}
 
 		drawList.AddLine(new Vector2(plotLeft, lanesTop), new Vector2(plotRight, lanesTop), M3.U32(s.OutlineVariant, 0.7f), 1f * scale);
@@ -682,7 +682,7 @@ public sealed class M3Timeline
 			var room = _origin.X + labelWidth - x - (4f * scale);
 			var text = M3Navigation.Truncate(info.Label, MathF.Max(8f * scale, room));
 			var textHeight = ImGui.GetTextLineHeight();
-			drawList.AddText(new Vector2(x, laneTop + ((laneHeight - textHeight) * 0.5f)), M3.U32(color), text);
+			drawList.AddText(new Vector2(x, laneTop + ((laneHeight - textHeight) * 0.5f)), M3.TextU32(color), text);
 
 			if (M3Draw.MouseOver(new Vector2(_origin.X, laneTop), new Vector2(_origin.X + labelWidth, laneTop + laneHeight)))
 			{
@@ -760,11 +760,11 @@ public sealed class M3Timeline
 			using var font = ImRaii.PushFont(M3.LabelSmall);
 			text = M3Navigation.Truncate(item.Label, room);
 			size = ImGui.CalcTextSize(text);
-			drawList.AddText(new Vector2(min.X + (4f * scale), min.Y + ((max.Y - min.Y - size.Y) * 0.5f)), M3.U32(content), text);
+			drawList.AddText(new Vector2(min.X + (4f * scale), min.Y + ((max.Y - min.Y - size.Y) * 0.5f)), M3.TextU32(content), text);
 			return;
 		}
 
-		drawList.AddText(new Vector2(min.X + (4f * scale), min.Y + ((max.Y - min.Y - size.Y) * 0.5f)), M3.U32(content), text);
+		drawList.AddText(new Vector2(min.X + (4f * scale), min.Y + ((max.Y - min.Y - size.Y) * 0.5f)), M3.TextU32(content), text);
 	}
 
 	private static void DrawMarker(ImDrawListPtr drawList, in Item item, Vector2 min, Vector2 max, bool hovered, M3Scheme s, float scale)
@@ -828,7 +828,7 @@ public sealed class M3Timeline
 		var min = new Vector2(left, top);
 		var max = min + size + (padding * 2f);
 		drawList.AddRectFilled(min, max, M3.U32(s.InverseSurface), M3.ShapeExtraSmall);
-		drawList.AddText(min + padding, M3.U32(s.InverseOnSurface), text);
+		drawList.AddText(min + padding, M3.TextU32(s.InverseOnSurface), text);
 	}
 
 	private void DrawOverview(ImDrawListPtr drawList, Vector2 min, Vector2 max, M3Scheme s, float scale)

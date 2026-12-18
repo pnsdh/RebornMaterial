@@ -115,7 +115,7 @@ public static class M3List
 		{
 			var size = ImGui.CalcTextSize(trailingText);
 			right -= size.X;
-			drawList.AddText(new Vector2(right, min.Y + ((height - size.Y) * 0.5f)), M3.U32(s.OnSurfaceVariant, 0.9f * dim), trailingText);
+			drawList.AddText(new Vector2(right, min.Y + ((height - size.Y) * 0.5f)), M3.TextU32(s.OnSurfaceVariant, dim), trailingText);
 			right -= 12f * scale;
 		}
 
@@ -127,12 +127,12 @@ public static class M3List
 		{
 			var gap = 2f * scale;
 			var top = min.Y + ((height - (lineHeight * 2f) - gap) * 0.5f);
-			drawList.AddText(new Vector2(x, top), M3.U32(headColor, dim), title);
-			drawList.AddText(new Vector2(x, top + lineHeight + gap), M3.U32(s.OnSurfaceVariant, 0.9f * dim), M3Navigation.Truncate(supporting!, room));
+			drawList.AddText(new Vector2(x, top), M3.TextU32(headColor, dim), title);
+			drawList.AddText(new Vector2(x, top + lineHeight + gap), M3.TextU32(s.OnSurfaceVariant, dim), M3Navigation.Truncate(supporting!, room));
 		}
 		else
 		{
-			drawList.AddText(new Vector2(x, min.Y + ((height - lineHeight) * 0.5f)), M3.U32(headColor, dim), title);
+			drawList.AddText(new Vector2(x, min.Y + ((height - lineHeight) * 0.5f)), M3.TextU32(headColor, dim), title);
 		}
 
 		if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))

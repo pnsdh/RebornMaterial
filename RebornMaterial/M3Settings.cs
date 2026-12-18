@@ -8,6 +8,12 @@ public interface IM3Settings
 
 	float UiElementScale { get; set; }
 
+	float UiTextContrast
+	{
+		get => 0f;
+		set { }
+	}
+
 	float UiPaddingScale
 	{
 		get => 1f;
@@ -54,6 +60,8 @@ public sealed class M3Settings : IM3Settings
 	public float UiTextScale { get; set; } = 1f;
 
 	public float UiElementScale { get; set; } = 1f;
+
+	public float UiTextContrast { get; set; }
 
 	public float UiPaddingScale { get; set; } = 1f;
 

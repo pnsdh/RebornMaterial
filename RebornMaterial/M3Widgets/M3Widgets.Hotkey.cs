@@ -148,7 +148,7 @@ public static partial class M3Widgets
 			: M3.Alpha(s.OnSurface, 0.95f * dim);
 		var display = M3Navigation.Truncate(text, MathF.Max(8f * scale, max.X - clearWidth - textX - (8f * scale)));
 		var textSize = ImGui.CalcTextSize(display);
-		drawList.AddText(new Vector2(textX, min.Y + ((height - textSize.Y) * 0.5f)), M3.U32(color), display);
+		drawList.AddText(new Vector2(textX, min.Y + ((height - textSize.Y) * 0.5f)), M3.TextU32(color), display);
 
 		if (clearWidth > 0f)
 		{

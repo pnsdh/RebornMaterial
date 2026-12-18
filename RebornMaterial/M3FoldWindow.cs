@@ -32,6 +32,7 @@ public abstract class M3FoldWindow : M3Window
 	private float? _backgroundBlur;
 	private bool _pushedBlurBg;
 	private bool _resetSizeAndPos;
+	private bool _foldDisabledFade;
 
 	protected M3FoldWindow(string name, string brandLabel, Vector2 initialSize, WindowSizeConstraints? constraints = null)
 		: base(name, FoldFlags)
@@ -131,7 +132,29 @@ public abstract class M3FoldWindow : M3Window
 		}
 
 		_fold.PopStyle();
+		if (_fold.IsActive)
+		{
+			if (!DisableFadeInFadeOut)
+			{
+				DisableFadeInFadeOut = true;
+				_foldDisabledFade = true;
+			}
+		}
+		else
+		{
+			ReleaseFadeOverride();
+		}
+
 		PostDrawFold();
+	}
+
+	private void ReleaseFadeOverride()
+	{
+		if (_foldDisabledFade)
+		{
+			_foldDisabledFade = false;
+			DisableFadeInFadeOut = false;
+		}
 	}
 
 	protected virtual void PreDrawFold()
@@ -152,6 +175,7 @@ public abstract class M3FoldWindow : M3Window
 
 		_draggingHeader = false;
 		_fold.Reset();
+		ReleaseFadeOverride();
 		base.OnClose();
 	}
 
@@ -240,7 +264,7 @@ public abstract class M3FoldWindow : M3Window
 
 		ProcessHeaderInteraction();
 		DrawWindowOptionsPopup();
-		if (_resetSizeAndPos)
+		if (_resetSizeAndPos && !_fold.IsActive)
 		{
 			_resetSizeAndPos = false;
 			var resetSize = _defaultSize * ImGuiHelpers.GlobalScale;

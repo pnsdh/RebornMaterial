@@ -22,7 +22,7 @@ public static class M3Table
 
 	public static void Header(string text, string? tooltip = null, bool center = true)
 	{
-		using (ImRaii.PushColor(ImGuiCol.Text, M3.Scheme.OnSurfaceVariant))
+		using (ImRaii.PushColor(ImGuiCol.Text, M3.TextColor(M3.Scheme.OnSurfaceVariant)))
 		{
 			if (center)
 			{
@@ -116,7 +116,7 @@ public static class M3Table
 	public static void CenteredText(string text, Vector4? color = null)
 	{
 		Center(ImGui.CalcTextSize(text).X);
-		using var textColor = ImRaii.PushColor(ImGuiCol.Text, color ?? M3.Scheme.OnSurface);
+		using var textColor = ImRaii.PushColor(ImGuiCol.Text, M3.TextColor(color ?? M3.Scheme.OnSurface));
 		ImGui.TextUnformatted(text);
 	}
 
@@ -141,7 +141,7 @@ public static class M3Table
 		{
 			var textSize = ImGui.CalcTextSize(text);
 			drawList.PushClipRect(min, max, true);
-			drawList.AddText(min + ((max - min - textSize) * 0.5f), M3.U32(s.OnSurface), text);
+			drawList.AddText(min + ((max - min - textSize) * 0.5f), M3.TextU32(s.OnSurface), text);
 			drawList.PopClipRect();
 		}
 	}

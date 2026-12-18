@@ -22,7 +22,7 @@ public static partial class M3Widgets
 		ImGui.SetCursorScreenPos(origin);
 		var lowChanged = NumberFieldCore(lowId, ref lo, lowWidth, 0, min, max, unit, enabled, false);
 		ImGui.GetWindowDrawList().AddText(new Vector2(origin.X + lowWidth + gap, origin.Y + ((controlSize.Y - ImGui.GetTextLineHeight()) * 0.5f)),
-			M3.U32(M3.Scheme.OnSurfaceVariant, enabled ? 1f : M3.DisabledContent), Separator);
+			M3.TextU32(M3.Scheme.OnSurfaceVariant, enabled ? 1f : M3.DisabledContent), Separator);
 		ImGui.SetCursorScreenPos(new Vector2(origin.X + lowWidth + (gap * 2f) + separatorWidth, origin.Y));
 		var highChanged = NumberFieldCore(highId, ref hi, highWidth, 0, min, max, unit, enabled, false);
 		M3SettingRow.End(row);

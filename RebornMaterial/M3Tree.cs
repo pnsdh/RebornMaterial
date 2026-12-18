@@ -4,9 +4,7 @@ namespace RebornMaterial;
 
 public static class M3Tree
 {
-	private const int MaxTrackedNodes = 2048;
-
-	private static readonly Dictionary<uint, bool> _open = [];
+	private static readonly M3FrameCache<bool> _open = new(2048);
 
 	public static float RowHeight => M3.FitText(32f, 6f);
 
@@ -20,10 +18,11 @@ public static class M3Tree
 		var height = RowHeight;
 		var width = MathF.Max(32f * scale, ImGui.GetContentRegionAvail().X);
 		var key = ImGui.GetID(id);
-		if (!_open.TryGetValue(key, out var open))
+		var open = false;
+		if (!leaf && !_open.TryGet(key, out open) && defaultOpen)
 		{
-			open = defaultOpen;
-			StoreOpen(key, open);
+			open = true;
+			_open.Set(key, true);
 		}
 
 		var clicked = ImGui.InvisibleButton(id, new Vector2(width, height));
@@ -46,7 +45,7 @@ public static class M3Tree
 			if (toggle)
 			{
 				open = !open;
-				StoreOpen(key, open);
+				_open.Set(key, open);
 			}
 		}
 
@@ -92,12 +91,12 @@ public static class M3Tree
 		var text = M3Navigation.Truncate(label, MathF.Max(8f * scale, room));
 		var textSize = ImGui.CalcTextSize(text);
 		drawList.AddText(new Vector2(x, min.Y + ((height - textSize.Y) * 0.5f)),
-			M3.U32(color ?? (selected ? s.OnSecondaryContainer : s.OnSurface), 0.95f), text);
+			M3.TextU32(color ?? (selected ? s.OnSecondaryContainer : s.OnSurface), 0.95f), text);
 
 		if (showTrailing && trailing is not null)
 		{
 			drawList.AddText(new Vector2(max.X - (8f * scale) - trailingSize.X, min.Y + ((height - trailingSize.Y) * 0.5f)),
-				M3.U32(s.OnSurfaceVariant, 0.85f), trailing);
+				M3.TextU32(s.OnSurfaceVariant, 0.85f), trailing);
 		}
 
 		M3Draw.FocusRing(min, max, M3.ShapeSmall);
@@ -120,27 +119,17 @@ public static class M3Tree
 
 	public static void SetOpen(string id, bool open)
 	{
-		StoreOpen(ImGui.GetID(id), open);
+		_open.Set(ImGui.GetID(id), open);
 	}
 
 	public static bool IsOpen(string id)
 	{
-		return _open.TryGetValue(ImGui.GetID(id), out var open) && open;
+		return _open.TryGet(ImGui.GetID(id), out var open) && open;
 	}
 
 	internal static void Reset()
 	{
 		_open.Clear();
-	}
-
-	private static void StoreOpen(uint key, bool open)
-	{
-		if (_open.Count >= MaxTrackedNodes && !_open.ContainsKey(key))
-		{
-			_open.Clear();
-		}
-
-		_open[key] = open;
 	}
 
 	public readonly struct Scope(bool active, bool open, bool clicked, bool doubleClicked, bool rightClicked, float indent, float guideX, float guideTop) : IDisposable

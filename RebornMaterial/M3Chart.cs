@@ -337,7 +337,7 @@ public static class M3Chart
 
 		if (!string.IsNullOrEmpty(yTitle))
 		{
-			drawList.AddText(new Vector2(min.X, y), M3.U32(s.OnSurfaceVariant), yTitle);
+			drawList.AddText(new Vector2(min.X, y), M3.TextU32(s.OnSurfaceVariant), yTitle);
 			y += lineHeight + (4f * scale);
 		}
 
@@ -381,7 +381,7 @@ public static class M3Chart
 				M3.U32(isZero ? s.Outline : s.OutlineVariant, isZero ? 0.8f : 0.5f), 1f * scale);
 			var text = _tickLabels[n];
 			var textSize = ImGui.CalcTextSize(text);
-			drawList.AddText(new Vector2(plot.Left - (8f * scale) - textSize.X, tickY - (textSize.Y * 0.5f)), M3.U32(s.OnSurfaceVariant), text);
+			drawList.AddText(new Vector2(plot.Left - (8f * scale) - textSize.X, tickY - (textSize.Y * 0.5f)), M3.TextU32(s.OnSurfaceVariant), text);
 		}
 
 		XLabels(drawList, labels, plot, lines, s, scale);
@@ -390,7 +390,7 @@ public static class M3Chart
 		{
 			var titleSize = ImGui.CalcTextSize(xTitle);
 			drawList.AddText(new Vector2(plot.Left + ((plot.Width - titleSize.X) * 0.5f), plot.Bottom + lineHeight + (10f * scale)),
-				M3.U32(s.OnSurfaceVariant), xTitle);
+				M3.TextU32(s.OnSurfaceVariant), xTitle);
 		}
 
 		ImGui.SetCursorScreenPos(new Vector2(plot.Left, plot.Top));
@@ -456,7 +456,7 @@ public static class M3Chart
 				continue;
 			}
 
-			drawList.AddText(new Vector2(left, plot.Bottom + (4f * scale)), M3.U32(s.OnSurfaceVariant), labels[i]);
+			drawList.AddText(new Vector2(left, plot.Bottom + (4f * scale)), M3.TextU32(s.OnSurfaceVariant), labels[i]);
 			previousRight = left + size.X;
 		}
 	}
@@ -490,7 +490,7 @@ public static class M3Chart
 				drawList.AddRectFilled(new Vector2(x, middle - (key * 0.5f)), new Vector2(x + key, middle + (key * 0.5f)), M3.U32(Palette[i]), 2f * scale);
 			}
 
-			drawList.AddText(new Vector2(x + key + (6f * scale), y), M3.U32(s.OnSurface, 0.9f), name);
+			drawList.AddText(new Vector2(x + key + (6f * scale), y), M3.TextU32(s.OnSurface, 0.9f), name);
 			x += itemWidth + (16f * scale);
 		}
 

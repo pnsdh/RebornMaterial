@@ -25,6 +25,16 @@ public sealed class M3WindowFold
 	private float _rounding;
 	private bool _stylePushed;
 	private bool _pendingMinimize;
+	private bool _pendingSettingsSave;
+
+	private Vector2 _boundsMin;
+	private Vector2 _boundsMax;
+	private bool _hasBounds;
+	private Vector2 _barMin;
+	private Vector2 _barMax;
+	private bool _hasBar;
+	private Vector2 _foldedBarSize;
+	private bool _held;
 
 	public bool IsMinimized => _minimized;
 
@@ -87,6 +97,8 @@ public sealed class M3WindowFold
 	public void Reset()
 	{
 		_pendingMinimize = false;
+		_pendingSettingsSave = false;
+		_hasBar = false;
 		if (!_layout)
 		{
 			return;
@@ -123,6 +135,8 @@ public sealed class M3WindowFold
 			_time = _minimized ? MathF.Min(1f, _time + step) : MathF.Max(0f, _time - step);
 		}
 
+		KeepBarOnScreen(window, resting);
+
 		if (!_layout)
 		{
 			return false;
@@ -133,6 +147,15 @@ public sealed class M3WindowFold
 			_layout = false;
 			_settled = false;
 			return true;
+		}
+
+		if (_pendingSettingsSave)
+		{
+			_pendingSettingsSave = false;
+			if (!window.Flags.HasFlag(ImGuiWindowFlags.NoSavedSettings))
+			{
+				SaveSettings();
+			}
 		}
 
 		var folded = Amount;
@@ -176,6 +199,8 @@ public sealed class M3WindowFold
 		PopStyle();
 		_windowPos = ImGui.GetWindowPos();
 		_windowSize = ImGui.GetWindowSize();
+		_hasBounds = TryGetBounds(out _boundsMin, out _boundsMax);
+		_held = ImGui.IsMouseDown(ImGuiMouseButton.Left) && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
 		M3Gamepad.ReportFocus(BlocksGameInput);
 	}
 
@@ -236,6 +261,12 @@ public sealed class M3WindowFold
 		}
 
 		var barSize = M3Widgets.WindowActionsSize(actions.Length + titleButtons.Length, foldedActions.Length, brand, folded, showClose, showPinned, showClickthrough, showMenu);
+		_barMin = new Vector2(anchor.X - barSize.X, anchor.Y);
+		_barMax = new Vector2(anchor.X, anchor.Y + barSize.Y);
+		_hasBar = true;
+		_foldedBarSize = folded >= 1f
+			? barSize
+			: M3Widgets.WindowActionsSize(actions.Length + titleButtons.Length, foldedActions.Length, brand, 1f, showClose, showPinned, showClickthrough, showMenu);
 		ImGui.SetCursorScreenPos(new Vector2(anchor.X - barSize.X, anchor.Y));
 		using var bar = ImRaii.Child(id, barSize, false,
 			ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoBackground
@@ -344,9 +375,113 @@ public sealed class M3WindowFold
 			_anchorOpen = anchor;
 			_anchorFolded = anchor;
 			_layout = true;
+			_pendingSettingsSave = true;
 		}
 
+		_anchorFolded = ClampFoldedAnchor(_anchorFolded);
 		_minimized = true;
+	}
+
+	private void KeepBarOnScreen(Window window, bool resting)
+	{
+		if (!_hasBar || !_hasBounds || _held)
+		{
+			return;
+		}
+
+		if (_layout ? !resting : !(window.IsPinned || window.IsClickthrough))
+		{
+			return;
+		}
+
+		var delta = BoundsOffset(_barMin, _barMax);
+		if (delta == Vector2.Zero)
+		{
+			return;
+		}
+
+		_windowPos = Vector2.Round(_windowPos + delta);
+		_barMin += delta;
+		_barMax += delta;
+		ImGui.SetNextWindowPos(_windowPos, ImGuiCond.Always);
+	}
+
+	private Vector2 ClampFoldedAnchor(Vector2 anchor)
+	{
+		if (!_hasBounds || _foldedBarSize.X <= 0f || _foldedBarSize.Y <= 0f)
+		{
+			return anchor;
+		}
+
+		return anchor + BoundsOffset(new Vector2(anchor.X - _foldedBarSize.X, anchor.Y), new Vector2(anchor.X, anchor.Y + _foldedBarSize.Y));
+	}
+
+	private Vector2 BoundsOffset(Vector2 min, Vector2 max)
+	{
+		var delta = Vector2.Zero;
+		if (max.X > _boundsMax.X)
+		{
+			delta.X = _boundsMax.X - max.X;
+		}
+
+		if (min.X + delta.X < _boundsMin.X)
+		{
+			delta.X = _boundsMin.X - min.X;
+		}
+
+		if (min.Y < _boundsMin.Y)
+		{
+			delta.Y = _boundsMin.Y - min.Y;
+		}
+		else if (max.Y > _boundsMax.Y)
+		{
+			delta.Y = _boundsMax.Y - max.Y;
+		}
+
+		return Vector2.Round(delta);
+	}
+
+	private static bool TryGetBounds(out Vector2 min, out Vector2 max)
+	{
+		var main = ImGui.GetMainViewport();
+		var viewport = ImGui.GetWindowViewport();
+		if (viewport.IsNull)
+		{
+			viewport = main;
+		}
+
+		min = viewport.WorkPos;
+		max = viewport.WorkPos + viewport.WorkSize;
+		if (viewport.ID != main.ID)
+		{
+			min = main.WorkPos;
+			max = main.WorkPos + main.WorkSize;
+			var center = viewport.Pos + (viewport.Size * 0.5f);
+			var monitors = ImGui.GetPlatformIO().Monitors;
+			for (var i = 0; i < monitors.Size; i++)
+			{
+				var monitor = monitors[i];
+				var monitorMin = monitor.MainPos;
+				var monitorMax = monitor.MainPos + monitor.MainSize;
+				if (center.X >= monitorMin.X && center.X < monitorMax.X && center.Y >= monitorMin.Y && center.Y < monitorMax.Y)
+				{
+					min = monitor.WorkPos;
+					max = monitor.WorkPos + monitor.WorkSize;
+					break;
+				}
+			}
+		}
+
+		return max.X > min.X && max.Y > min.Y;
+	}
+
+	private static unsafe void SaveSettings()
+	{
+		var path = ImGui.GetIO().IniFilename;
+		if (path != null)
+		{
+			ImGui.SaveIniSettingsToDisk(path);
+		}
 	}
 
 	private void ReopenLeftover(Window window)
@@ -388,14 +523,25 @@ public sealed class M3WindowFold
 		var inset = AnchorInset;
 		var pos = new Vector2(folded.X + inset.X - size.X, folded.Y - inset.Y);
 
-		var viewport = ImGui.GetWindowViewport();
-		if (viewport.IsNull)
+		Vector2 min;
+		Vector2 max;
+		if (_hasBounds)
 		{
-			viewport = ImGui.GetMainViewport();
+			min = _boundsMin;
+			max = _boundsMax;
+		}
+		else
+		{
+			var viewport = ImGuiP.GetCurrentWindowRead().IsNull ? default : ImGui.GetWindowViewport();
+			if (viewport.IsNull)
+			{
+				viewport = ImGui.GetMainViewport();
+			}
+
+			min = viewport.WorkPos;
+			max = viewport.WorkPos + viewport.WorkSize;
 		}
 
-		var min = viewport.WorkPos;
-		var max = viewport.WorkPos + viewport.WorkSize;
 		if (folded.X >= min.X && folded.X <= max.X && folded.Y >= min.Y && folded.Y <= max.Y)
 		{
 			pos.X = Math.Clamp(pos.X, min.X, MathF.Max(min.X, max.X - size.X));

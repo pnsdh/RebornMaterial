@@ -53,7 +53,7 @@ public static partial class M3Widgets
 		var textY = min.Y + (10f * scale);
 		var lineY = textY + (textSize.Y * 0.5f);
 
-		drawList.AddText(new Vector2(min.X, textY), M3.U32(tone, 0.95f), label);
+		drawList.AddText(new Vector2(min.X, textY), M3.TextU32(tone, 0.95f), label);
 
 		var lineStart = min.X + textSize.X + (10f * scale);
 		if (max.X > lineStart)
@@ -178,7 +178,7 @@ public static partial class M3Widgets
 
 		if (!string.IsNullOrEmpty(supporting))
 		{
-			y = CenteredBlock(supporting, centerX, y + (4f * scale), textWidth, M3.Alpha(s.OnSurfaceVariant, 0.9f));
+			y = CenteredBlock(supporting, centerX, y + (4f * scale), textWidth, s.OnSurfaceVariant);
 		}
 
 		var clicked = false;

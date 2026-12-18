@@ -47,7 +47,7 @@ public static class M3Badge
 		drawList.AddRect(min, max, M3.U32(accent, 0.45f), M3.ShapeFull, ImDrawFlags.None, 1f * M3.Scale);
 
 		using var font = ImRaii.PushFont(M3.LabelSmall);
-		drawList.AddText(new Vector2(min.X + PaddingX, min.Y + ((size.Y - textSize.Y) * 0.5f)), M3.U32(accent, 0.95f), label);
+		drawList.AddText(new Vector2(min.X + PaddingX, min.Y + ((size.Y - textSize.Y) * 0.5f)), M3.TextU32(accent, 0.95f), label);
 		return max;
 	}
 }

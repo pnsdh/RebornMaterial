@@ -47,7 +47,7 @@ public static class M3TopAppBar
 
 		using (ImRaii.PushFont(M3.HeadlineSmall))
 		{
-			drawList.AddText(new Vector2(min.X, textTop), M3.U32(s.OnSurface, 0.98f), clippedTitle);
+			drawList.AddText(new Vector2(min.X, textTop), M3.TextU32(s.OnSurface, 0.98f), clippedTitle);
 		}
 
 		if (clippedTitle != title && M3Draw.MouseOver(new Vector2(min.X, textTop), new Vector2(min.X + textWidth, textTop + titleSize.Y)))
@@ -60,7 +60,7 @@ public static class M3TopAppBar
 			var subtitleY = textTop + titleSize.Y + lineGap;
 			using (ImRaii.PushFont(M3.LabelSmall))
 			{
-				drawList.AddText(new Vector2(min.X, subtitleY), M3.U32(s.OnSurfaceVariant, 0.88f), clippedSubtitle);
+				drawList.AddText(new Vector2(min.X, subtitleY), M3.TextU32(s.OnSurfaceVariant), clippedSubtitle);
 			}
 
 			if (clippedSubtitle != subtitle && M3Draw.MouseOver(new Vector2(min.X, subtitleY), new Vector2(min.X + textWidth, subtitleY + subtitleSize.Y)))

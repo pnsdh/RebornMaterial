@@ -70,7 +70,7 @@ public static class M3Layout
 
 	public static void RowText(string text, float rowHeight, Vector4 color)
 	{
-		using var c = ImRaii.PushColor(ImGuiCol.Text, color);
+		using var c = ImRaii.PushColor(ImGuiCol.Text, M3.TextColor(color));
 		RowText(text, rowHeight);
 	}
 
@@ -81,7 +81,7 @@ public static class M3Layout
 		ImGui.Dummy(new Vector2(width, rowHeight));
 		ImGui.GetWindowDrawList().AddText(
 			new Vector2(min.X, min.Y + ((rowHeight - size.Y) * 0.5f)),
-			color.HasValue ? M3.U32(color.Value) : ImGui.GetColorU32(ImGuiCol.Text),
+			color.HasValue ? M3.TextU32(color.Value) : ImGui.GetColorU32(ImGuiCol.Text),
 			text);
 	}
 
@@ -98,7 +98,7 @@ public static class M3Layout
 		ImGui.Dummy(new Vector2(width, rowHeight));
 		ImGui.GetWindowDrawList().AddText(
 			new Vector2(min.X + MathF.Max(0f, (width - size.X) * 0.5f), min.Y + ((rowHeight - size.Y) * 0.5f)),
-			color.HasValue ? M3.U32(color.Value) : ImGui.GetColorU32(ImGuiCol.Text),
+			color.HasValue ? M3.TextU32(color.Value) : ImGui.GetColorU32(ImGuiCol.Text),
 			text);
 	}
 
@@ -159,12 +159,12 @@ public static class M3Layout
 		var trailingSize = string.IsNullOrEmpty(trailing) ? 0f : ImGui.CalcTextSize(trailing).X;
 		if (trailingSize > 0f)
 		{
-			drawList.AddText(new Vector2(max.X - M3.Space2 - trailingSize, textY), M3.U32(trailingColor ?? s.OnSurfaceVariant), trailing);
+			drawList.AddText(new Vector2(max.X - M3.Space2 - trailingSize, textY), M3.TextU32(trailingColor ?? s.OnSurfaceVariant), trailing);
 		}
 
 		var textX = iconMin.X + iconSize + M3.Space2;
 		var shown = M3Navigation.Truncate(label, MathF.Max(8f, max.X - textX - M3.Space2 - (trailingSize > 0f ? trailingSize + M3.Space2 : 0f)));
-		drawList.AddText(new Vector2(textX, textY), M3.U32(selected ? s.OnSecondaryContainer : s.OnSurface), shown);
+		drawList.AddText(new Vector2(textX, textY), M3.TextU32(selected ? s.OnSecondaryContainer : s.OnSurface), shown);
 		return clicked;
 	}
 

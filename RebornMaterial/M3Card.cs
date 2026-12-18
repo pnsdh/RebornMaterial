@@ -124,7 +124,7 @@ public static class M3Card
 			{
 				shownTitle = M3Navigation.Truncate(title, titleRoom);
 				titleSize = ImGui.CalcTextSize(shownTitle);
-				drawList.AddText(new Vector2(textX, cursorY), M3.U32(M3.Scheme.OnSurface, 0.98f), shownTitle);
+				drawList.AddText(new Vector2(textX, cursorY), M3.TextU32(M3.Scheme.OnSurface, 0.98f), shownTitle);
 			}
 
 			if (shownTitle != title && M3Draw.MouseOver(new Vector2(textX, cursorY), new Vector2(textX + titleSize.X, cursorY + titleSize.Y)))
@@ -139,7 +139,7 @@ public static class M3Card
 				cursorY = M3Draw.WrappedText(subtitle,
 					new Vector2(min.X + ContentInset, cursorY),
 					MathF.Max(32f * scale, width - ContentInset - RightInset),
-					M3.Alpha(M3.Scheme.OnSurfaceVariant, 0.92f)) + (4f * scale);
+					M3.Scheme.OnSurfaceVariant) + (4f * scale);
 			}
 
 			cursorY += Gap - (4f * scale);
@@ -317,7 +317,7 @@ public static class M3ExpandableCard
 			var label = M3Navigation.Truncate(title, MathF.Max(24f * scale, titleRoom - trailingRoom));
 			var titleSize = ImGui.CalcTextSize(label);
 			drawList.AddText(new Vector2(textX, min.Y + ((headerHeight - titleSize.Y) * 0.5f)),
-				M3.U32(expanded ? s.OnSurface : M3.Alpha(s.OnSurface, 0.88f)), label);
+				M3.TextU32(expanded ? s.OnSurface : M3.Alpha(s.OnSurface, 0.88f)), label);
 			textX += titleSize.X + (10f * scale);
 		}
 
@@ -327,13 +327,13 @@ public static class M3ExpandableCard
 			using var badgeFont = ImRaii.PushFont(M3.LabelSmall);
 			var badgeMin = new Vector2(textX, min.Y + ((headerHeight - badgeSize.Y) * 0.5f));
 			drawList.AddRectFilled(badgeMin, badgeMin + badgeSize, M3.U32(badgeTone, 0.18f), M3.ShapeFull);
-			drawList.AddText(badgeMin + badgePadding, M3.U32(badgeTone, 0.95f), badge);
+			drawList.AddText(badgeMin + badgePadding, M3.TextU32(badgeTone, 0.95f), badge);
 		}
 
 		if (trailingRoom > 0f && trailing is not null)
 		{
 			drawList.AddText(new Vector2(contentRight - trailingSize.X, min.Y + ((headerHeight - trailingSize.Y) * 0.5f)),
-				M3.U32(s.OnSurfaceVariant, 0.85f), trailing);
+				M3.TextU32(s.OnSurfaceVariant, 0.85f), trailing);
 		}
 
 		M3Draw.Chevron(drawList, chevronCenter, progress, M3.Alpha(s.OnSurfaceVariant, hovered ? 1f : 0.8f), 5f * scale, 2f * scale);

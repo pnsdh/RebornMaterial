@@ -213,7 +213,7 @@ public static class M3Draw
 		var text = Glyph(icon);
 		var fontSize = ImGui.GetFontSize() * scale;
 		var position = M3Fork.InkCenteredPosition(iconFont, fontSize, icon, (min + max) * 0.5f, ImGui.CalcTextSize(text) * scale);
-		drawList.AddText(iconFont, fontSize, position, M3.U32(color), text);
+		drawList.AddText(iconFont, fontSize, position, M3.TextU32(color), text);
 	}
 
 	public static void FocusRing(Vector2 min, Vector2 max, float rounding, ImDrawFlags flags = ImDrawFlags.RoundCornersAll)
@@ -278,7 +278,7 @@ public static class M3Draw
 	public static float WrappedText(string text, Vector2 position, float wrapWidth, Vector4 color)
 	{
 		ImGui.SetCursorScreenPos(position);
-		using (ImRaii.PushColor(ImGuiCol.Text, color))
+		using (ImRaii.PushColor(ImGuiCol.Text, M3.TextColor(color)))
 		{
 			ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + wrapWidth);
 			ImGui.TextUnformatted(text);

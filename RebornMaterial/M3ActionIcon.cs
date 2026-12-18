@@ -127,8 +127,8 @@ public static class M3ActionIcon
 			var text = recast <= 0f ? "0" : Math.Max(1, (int)MathF.Ceiling(recast - elapsed)).ToString();
 			var textSize = ImGui.CalcTextSize(text);
 			var textPosition = center - (textSize * 0.5f);
-			drawList.AddText(textPosition + (new Vector2(1f, 1f) * scale), M3.U32(s.Scrim, 0.8f), text);
-			drawList.AddText(textPosition, M3.U32(s.OnSurface), text);
+			drawList.AddText(textPosition + (new Vector2(1f, 1f) * scale), M3.TextU32(s.Scrim, 0.8f), text);
+			drawList.AddText(textPosition, M3.TextU32(s.OnSurface), text);
 		}
 
 		if (cooldown.MaxCharges > 1)

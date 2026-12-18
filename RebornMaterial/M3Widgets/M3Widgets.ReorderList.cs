@@ -92,7 +92,7 @@ public static partial class M3Widgets
 			var text = M3Navigation.Truncate(label(item), MathF.Max(8f * scale, max.X - textX - (8f * scale)));
 			var textSize = ImGui.CalcTextSize(text);
 			var textColor = i == selected && !lifted ? s.OnSecondaryContainer : s.OnSurface;
-			drawList.AddText(new Vector2(textX, min.Y + ((height - textSize.Y) * 0.5f)), M3.U32(textColor, 0.95f * dim), text);
+			drawList.AddText(new Vector2(textX, min.Y + ((height - textSize.Y) * 0.5f)), M3.TextU32(textColor, 0.95f * dim), text);
 			M3Draw.FocusRing(min, max, M3.ShapeSmall);
 
 			if (mouseOver && !dragging && tooltip != null)

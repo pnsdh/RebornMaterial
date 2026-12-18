@@ -10,6 +10,7 @@ public static class M3Appearance
 
 	public const float ScaleStep = 0.05f;
 	public const float MotionStepPercent = 5f;
+	public const float ContrastStepPercent = 5f;
 	public const float WindowStepPercent = 5f;
 
 	public const float MinTextScale = 0.75f;
@@ -32,6 +33,7 @@ public static class M3Appearance
 		new("Amber", M3ColorMath.FromRgb(0xC98A00)),
 		new("Violet", M3ColorMath.FromRgb(0x7E57C2)),
 		new("Crimson", M3.DefaultSeed),
+		new("Graphite", M3ColorMath.FromRgb(0x474A51)),
 	];
 
 	public static M3Density Density => M3.Settings.UiCompactLayout ? M3Density.Tight : M3Density.Compact;
@@ -65,6 +67,7 @@ public static class M3Appearance
 		settings.UiElementScale = Clamp(settings.UiElementScale, MinElementScale, MaxElementScale);
 		settings.UiPaddingScale = Clamp(settings.UiPaddingScale, MinPaddingScale, MaxPaddingScale);
 		settings.UiMotionScale = Clamp(settings.UiMotionScale, MinMotionScale, MaxMotionScale);
+		settings.UiTextContrast = float.IsFinite(settings.UiTextContrast) ? Math.Clamp(settings.UiTextContrast, M3.MinTextContrast, M3.MaxTextContrast) : 0f;
 		settings.UiAccentColor = settings.UiAccentColor with { W = 1f };
 	}
 
@@ -109,6 +112,14 @@ public static class M3Appearance
 				"Scales the text, on top of Dalamud's own font size.", step: ScaleStep))
 			{
 				settings.UiTextScale = MathF.Round(text, 2);
+				changed = true;
+			}
+
+			var contrast = settings.UiTextContrast * 100f;
+			if (M3Widgets.RowDragFloat("Text contrast", ref contrast, M3.MinTextContrast * 100f, M3.MaxTextContrast * 100f, "%.0f%%",
+				"Brightens text and descriptions against the background. 0% is the standard look.", step: ContrastStepPercent))
+			{
+				settings.UiTextContrast = MathF.Round(contrast) / 100f;
 				changed = true;
 			}
 
@@ -256,7 +267,7 @@ public static class M3Appearance
 	{
 		var opacity = (window.WindowOpacity ?? 1f) * 100f;
 		if (!M3Widgets.RowDragFloat($"Window opacity##{id}_opacity", ref opacity, MinWindowOpacity * 100f, 100f, "%.0f%%",
-			"Adjusts the transparency of the window and its contents.", step: WindowStepPercent))
+			"Fades the window and its controls. Text stays solid so it remains readable.", step: WindowStepPercent))
 		{
 			return false;
 		}

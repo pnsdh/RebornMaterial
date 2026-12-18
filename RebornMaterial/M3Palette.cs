@@ -28,11 +28,14 @@ public sealed class TonalPalette(float hue, float chroma)
 
 public sealed class CorePalette
 {
+	public const float NeutralChromaThreshold = 8f;
+
 	private const float BaseErrorHue = 25f;
 	private const float MinimumErrorSeparation = 35f;
 
-	private CorePalette(TonalPalette primary, TonalPalette secondary, TonalPalette tertiary, TonalPalette neutral, TonalPalette neutralVariant, TonalPalette error)
+	private CorePalette(TonalPalette primary, TonalPalette secondary, TonalPalette tertiary, TonalPalette neutral, TonalPalette neutralVariant, TonalPalette error, bool isNeutral)
 	{
+		IsNeutral = isNeutral;
 		Primary = primary;
 		Secondary = secondary;
 		Tertiary = tertiary;
@@ -47,10 +50,24 @@ public sealed class CorePalette
 	public TonalPalette Neutral { get; }
 	public TonalPalette NeutralVariant { get; }
 	public TonalPalette Error { get; }
+	public bool IsNeutral { get; }
 
 	public static CorePalette FromSeed(Vector4 seed)
 	{
 		M3ColorMath.ToLch(seed, out _, out var chroma, out var hue);
+
+		if (!float.IsFinite(chroma) || chroma < NeutralChromaThreshold)
+		{
+			var gray = new TonalPalette(0f, 0f);
+			return new CorePalette(
+				primary: gray,
+				secondary: gray,
+				tertiary: gray,
+				neutral: gray,
+				neutralVariant: gray,
+				error: new TonalPalette(BaseErrorHue, 84f),
+				isNeutral: true);
+		}
 
 		var primaryChroma = MathF.Max(chroma, 48f);
 		return new CorePalette(
@@ -59,7 +76,8 @@ public sealed class CorePalette
 			tertiary: new TonalPalette(M3ColorMath.WrapHue(hue + 60f), MathF.Max(primaryChroma / 2f, 24f)),
 			neutral: new TonalPalette(hue, MathF.Min(chroma / 12f, 4f)),
 			neutralVariant: new TonalPalette(hue, MathF.Min(chroma / 6f, 8f)),
-			error: new TonalPalette(ResolveErrorHue(hue), 84f));
+			error: new TonalPalette(ResolveErrorHue(hue), 84f),
+			isNeutral: false);
 	}
 
 	private static float ResolveErrorHue(float seedHue)
@@ -77,8 +95,10 @@ public sealed class M3Scheme
 	private static readonly TonalPalette _successPalette = new(145f, 50f);
 	private static readonly TonalPalette _infoPalette = new(250f, 50f);
 
-	private M3Scheme(CorePalette core, bool light)
+	private M3Scheme(CorePalette core, bool light, float contrast)
 	{
+		contrast = float.IsFinite(contrast) ? Math.Clamp(contrast, 0f, 1f) : 0f;
+
 		var p = core.Primary;
 		var s = core.Secondary;
 		var t = core.Tertiary;
@@ -87,6 +107,8 @@ public sealed class M3Scheme
 		var e = core.Error;
 
 		IsLight = light;
+		IsNeutral = core.IsNeutral;
+		Contrast = contrast;
 
 		PrimaryFixed = p[90];
 		PrimaryFixedDim = p[80];
@@ -127,17 +149,17 @@ public sealed class M3Scheme
 			Surface = n[98];
 			SurfaceDim = n[87];
 			SurfaceBright = n[98];
-			OnSurface = n[10];
+			OnSurface = n[float.Lerp(10f, 0f, contrast)];
 			SurfaceContainerLowest = n[100];
 			SurfaceContainerLow = n[96];
 			SurfaceContainer = n[94];
 			SurfaceContainerHigh = n[92];
 			SurfaceContainerHighest = n[90];
-			OnSurfaceVariant = nv[30];
+			OnSurfaceVariant = nv[float.Lerp(25f, 10f, contrast)];
 			InverseSurface = n[20];
 			InverseOnSurface = n[95];
 
-			Outline = nv[50];
+			Outline = nv[float.Lerp(50f, 35f, contrast)];
 			OutlineVariant = nv[80];
 			Scrim = n[0];
 			Shadow = n[0];
@@ -181,17 +203,17 @@ public sealed class M3Scheme
 			Surface = n[6];
 			SurfaceDim = n[6];
 			SurfaceBright = n[24];
-			OnSurface = n[90];
+			OnSurface = n[float.Lerp(90f, 100f, contrast)];
 			SurfaceContainerLowest = n[4];
 			SurfaceContainerLow = n[10];
 			SurfaceContainer = n[12];
 			SurfaceContainerHigh = n[17];
 			SurfaceContainerHighest = n[22];
-			OnSurfaceVariant = nv[80];
+			OnSurfaceVariant = nv[float.Lerp(85f, 95f, contrast)];
 			InverseSurface = n[90];
 			InverseOnSurface = n[20];
 
-			Outline = nv[60];
+			Outline = nv[float.Lerp(60f, 75f, contrast)];
 			OutlineVariant = nv[30];
 			Scrim = n[0];
 			Shadow = n[0];
@@ -212,6 +234,8 @@ public sealed class M3Scheme
 	}
 
 	public bool IsLight { get; }
+	public bool IsNeutral { get; }
+	public float Contrast { get; }
 
 	public Vector4 Primary { get; }
 	public Vector4 OnPrimary { get; }
@@ -281,12 +305,17 @@ public sealed class M3Scheme
 
 	public static M3Scheme FromSeed(Vector4 seed)
 	{
-		return new M3Scheme(CorePalette.FromSeed(seed), false);
+		return new M3Scheme(CorePalette.FromSeed(seed), false, 0f);
 	}
 
 	public static M3Scheme FromSeed(Vector4 seed, bool light)
 	{
-		return new M3Scheme(CorePalette.FromSeed(seed), light);
+		return new M3Scheme(CorePalette.FromSeed(seed), light, 0f);
+	}
+
+	public static M3Scheme FromSeed(Vector4 seed, bool light, float contrast)
+	{
+		return new M3Scheme(CorePalette.FromSeed(seed), light, contrast);
 	}
 }
 

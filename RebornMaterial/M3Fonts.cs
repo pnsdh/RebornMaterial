@@ -3,8 +3,22 @@ using Dalamud.Interface.ManagedFontAtlas;
 
 namespace RebornMaterial;
 
+public enum M3Script : byte
+{
+	Japanese,
+	Korean,
+	ChineseSimplified,
+	ChineseTraditional,
+}
+
+public readonly record struct M3ExtraGlyphs(M3Script Script, string Text);
+
 public static class M3Fonts
 {
+	private static (int FontNo, ushort[] Ranges)[] _extraGlyphs = [];
+	private static string _extraGlyphsKey = string.Empty;
+
+	internal static bool HasExtraGlyphs => _extraGlyphs.Length > 0;
 	private const int GameFontCapacity = 12;
 	private const int DefaultFontCapacity = 4;
 	private const int MonoFontCapacity = 4;
@@ -33,7 +47,121 @@ public static class M3Fonts
 		var key = Math.Max(1, (int)MathF.Round(M3.PluginInterface.UiBuilder.FontDefaultSizePx * scale));
 
 		return Resolve(_defaultHandles, DefaultFontCapacity, key, static px => M3.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(
-			e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(px))));
+			e => e.OnPreBuild(tk => AttachExtraGlyphs(tk, tk.AddDalamudDefaultFont(px), px))));
+	}
+
+	public static void SetExtraGlyphs(IEnumerable<M3ExtraGlyphs> sets)
+	{
+		var glyphs = new SortedDictionary<int, SortedSet<char>>();
+		foreach (var set in sets)
+		{
+			if (string.IsNullOrEmpty(set.Text))
+			{
+				continue;
+			}
+
+			var fontNo = FontNumber(set.Script);
+			if (!glyphs.TryGetValue(fontNo, out var chars))
+			{
+				chars = [];
+				glyphs[fontNo] = chars;
+			}
+
+			foreach (var c in set.Text)
+			{
+				if (c > '\u007F' && !char.IsSurrogate(c))
+				{
+					_ = chars.Add(c);
+				}
+			}
+		}
+
+		var keyBuilder = new System.Text.StringBuilder();
+		List<(int FontNo, ushort[] Ranges)> extraGlyphs = [];
+		foreach (var (fontNo, chars) in glyphs)
+		{
+			if (chars.Count == 0)
+			{
+				continue;
+			}
+
+			_ = keyBuilder.Append(fontNo).Append(':');
+			foreach (var c in chars)
+			{
+				_ = keyBuilder.Append(c);
+			}
+
+			_ = keyBuilder.Append('|');
+			extraGlyphs.Add((fontNo, ToRanges(chars)));
+		}
+
+		var key = keyBuilder.ToString();
+		if (key == _extraGlyphsKey)
+		{
+			return;
+		}
+
+		_extraGlyphsKey = key;
+		_extraGlyphs = [.. extraGlyphs];
+
+		if (M3.IsInitialized)
+		{
+			DisposeAll();
+		}
+	}
+
+	private static int FontNumber(M3Script script) => script switch
+	{
+		M3Script.Korean => 1,
+		M3Script.ChineseSimplified => 2,
+		M3Script.ChineseTraditional => 3,
+		_ => 0,
+	};
+
+	private static ushort[] ToRanges(SortedSet<char> chars)
+	{
+		List<ushort> ranges = [];
+		var start = -1;
+		var end = -1;
+		foreach (var c in chars)
+		{
+			if (start >= 0 && c == end + 1)
+			{
+				end = c;
+				continue;
+			}
+
+			if (start >= 0)
+			{
+				ranges.Add((ushort)start);
+				ranges.Add((ushort)end);
+			}
+
+			start = end = c;
+		}
+
+		if (start >= 0)
+		{
+			ranges.Add((ushort)start);
+			ranges.Add((ushort)end);
+		}
+
+		ranges.Add(0);
+		return [.. ranges];
+	}
+
+	internal static void AttachExtraGlyphs(IFontAtlasBuildToolkitPreBuild tk, ImFontPtr font, float px) // Fork: internal, for M3Fork.NewAxisFontHandle
+	{
+		foreach (var (fontNo, ranges) in _extraGlyphs)
+		{
+			_ = tk.AddDalamudAssetFont(Dalamud.DalamudAsset.NotoSansCjkRegular, new SafeFontConfig
+			{
+				SizePx = px,
+				FontNo = fontNo,
+				GlyphRanges = ranges,
+				MergeFont = font,
+			});
+		}
 	}
 
 	public static ImFontPtr GetMonoFont(float scale)
@@ -164,6 +292,12 @@ public static class M3Fonts
 		}
 
 		_monoHandles.Clear();
+	}
+
+	internal static void ResetExtraGlyphs()
+	{
+		_extraGlyphs = [];
+		_extraGlyphsKey = string.Empty;
 	}
 
 	public static void DisposeAll()

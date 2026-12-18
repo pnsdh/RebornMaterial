@@ -32,8 +32,8 @@ public static class M3Style
 			colors++;
 		}
 
-		Color(ImGuiCol.Text, s.OnSurface);
-		Color(ImGuiCol.TextDisabled, M3.Alpha(s.OnSurfaceVariant, M3.DisabledContent));
+		Color(ImGuiCol.Text, M3.TextColor(s.OnSurface));
+		Color(ImGuiCol.TextDisabled, M3.TextColor(s.OnSurfaceVariant, M3.DisabledContent));
 		Color(ImGuiCol.WindowBg, M3.Alpha(s.Surface, 0.97f));
 		Color(ImGuiCol.ChildBg, new Vector4(0f, 0f, 0f, 0f));
 		Color(ImGuiCol.PopupBg, M3.Alpha(s.SurfaceContainerHigh, 0.99f));

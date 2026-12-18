@@ -55,6 +55,7 @@ public static partial class M3Fork
 					tk.AttachExtraGlyphsForDalamudLanguage(new SafeFontConfig { SizePx = buildPx, MergeFont = font });
 				}
 
+				M3Fonts.AttachExtraGlyphs(tk, font, buildPx);
 				tk.Font = font;
 			});
 			e.OnPostBuild(tk => tk.Font.Scale = px / AxisBuildPx(px, tk.Scale));

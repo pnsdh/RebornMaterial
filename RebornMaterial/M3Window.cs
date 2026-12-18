@@ -8,6 +8,7 @@ public abstract class M3Window(string name, ImGuiWindowFlags flags = ImGuiWindow
 	private bool _closeHotkeyHeld;
 	private bool _closeHotkeyWanted;
 	private bool _pushedOpacity;
+	private float _previousTextOpacity = 1f;
 	private protected float? _windowOpacity;
 
 	public static M3Density DefaultDensity { get; set; } = M3Density.Compact;
@@ -25,10 +26,12 @@ public abstract class M3Window(string name, ImGuiWindowFlags flags = ImGuiWindow
 	public sealed override void PreDraw()
 	{
 		HoldCloseHotkey(M3.EscapeCaptured);
+		var opacity = WindowOpacity is { } value ? Math.Clamp(value, 0.1f, 1f) : 1f;
+		_previousTextOpacity = M3.SwapWindowOpacity(opacity);
 		_theme = M3.IsInitialized ? M3Style.Push(Density) : default;
-		if (WindowOpacity is { } opacity)
+		if (WindowOpacity.HasValue)
 		{
-			ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * Math.Clamp(opacity, 0.1f, 1f));
+			ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * opacity);
 			_pushedOpacity = true;
 		}
 
@@ -86,6 +89,9 @@ public abstract class M3Window(string name, ImGuiWindowFlags flags = ImGuiWindow
 			ImGui.PopStyleVar();
 			_pushedOpacity = false;
 		}
+
+		_ = M3.SwapWindowOpacity(_previousTextOpacity);
+		_previousTextOpacity = 1f;
 	}
 
 	public override void OnClose()

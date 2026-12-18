@@ -10,6 +10,8 @@ public readonly record struct M3DialogAction(
 
 public static class M3Dialog
 {
+	private const uint BlockConfirmFrame = 0x4D334346;
+
 	private const ImGuiWindowFlags Flags = ImGuiWindowFlags.AlwaysAutoResize
 		| ImGuiWindowFlags.NoTitleBar
 		| ImGuiWindowFlags.NoSavedSettings;
@@ -41,6 +43,11 @@ public static class M3Dialog
 		}
 
 		M3.CaptureEscape();
+		if (ConfirmPressed() && !CanConfirm())
+		{
+			ImGui.GetStateStorage().SetInt(BlockConfirmFrame, ImGui.GetFrameCount());
+		}
+
 		if (dismissible && ImGui.IsKeyPressed(ImGuiKey.Escape) && !ImGui.IsAnyItemActive()
 			&& ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows | ImGuiFocusedFlags.NoPopupHierarchy))
 		{
@@ -76,7 +83,7 @@ public static class M3Dialog
 		if (!string.IsNullOrEmpty(supporting))
 		{
 			ImGui.Dummy(new Vector2(0f, 8f * scale));
-			using var color = ImRaii.PushColor(ImGuiCol.Text, s.OnSurfaceVariant);
+			using var color = ImRaii.PushColor(ImGuiCol.Text, M3.TextColor(s.OnSurfaceVariant));
 			M3Draw.TextWrapped(supporting);
 		}
 
@@ -161,7 +168,8 @@ public static class M3Dialog
 		}
 
 		if (pressed < 0 && defaultAction >= 0 && defaultAction < actions.Length && actions[defaultAction].Enabled
-			&& !ImGui.GetIO().WantTextInput && (ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false)))
+			&& ConfirmPressed() && CanConfirm()
+			&& ImGui.GetStateStorage().GetInt(BlockConfirmFrame, -1) != ImGui.GetFrameCount())
 		{
 			pressed = defaultAction;
 		}
@@ -172,6 +180,17 @@ public static class M3Dialog
 		}
 
 		return pressed;
+	}
+
+	private static bool ConfirmPressed()
+	{
+		return ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false);
+	}
+
+	private static bool CanConfirm()
+	{
+		return ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows | ImGuiFocusedFlags.NoPopupHierarchy)
+			&& !ImGui.IsAnyItemActive() && !ImGui.GetIO().WantTextInput;
 	}
 
 	public readonly struct Scope(bool open) : IDisposable

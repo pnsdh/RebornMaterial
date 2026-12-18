@@ -46,7 +46,7 @@ public static class M3Tooltip
 			}
 		}
 
-		using (ImRaii.PushColor(ImGuiCol.Text, M3.Scheme.OnSurfaceVariant))
+		using (ImRaii.PushColor(ImGuiCol.Text, M3.TextColor(M3.Scheme.OnSurfaceVariant)))
 		{
 			ImGui.TextUnformatted(text);
 		}

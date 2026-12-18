@@ -112,7 +112,7 @@ public static partial class M3Widgets
 					cursorX += iconSize.X + gap;
 				}
 
-				drawList.AddText(new Vector2(cursorX, segmentMin.Y + ((height - textSize.Y) * 0.5f)), M3.U32(content), label);
+				drawList.AddText(new Vector2(cursorX, segmentMin.Y + ((height - textSize.Y) * 0.5f)), M3.TextU32(content), label);
 				drawList.PopClipRect();
 			}
 

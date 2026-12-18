@@ -61,7 +61,7 @@ public static partial class M3Widgets
 			var textColor = M3.Alpha(color ?? M3.Scheme.OnSurfaceVariant, enabled ? 1f : M3.DisabledContent);
 			if (fitsOnOneLine)
 			{
-				ImGui.GetWindowDrawList().AddText(row.ControlPosition, M3.U32(textColor), value);
+				ImGui.GetWindowDrawList().AddText(row.ControlPosition, M3.TextU32(textColor), value);
 			}
 			else
 			{

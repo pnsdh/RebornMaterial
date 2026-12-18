@@ -451,12 +451,12 @@ public abstract class M3ShellWindow(string name, string idPrefix, string title, 
 			}
 
 			var top = tileMin.Y + ((size - titleHeight - versionHeight - (2f * Scale)) * 0.5f);
-			drawList.AddText(titleFont, titleSize, new Vector2(textX, top), M3.U32(s.OnSurface), _title);
+			drawList.AddText(titleFont, titleSize, new Vector2(textX, top), M3.TextU32(s.OnSurface), _title);
 
 			if (version.Length > 0)
 			{
 				using var font = ImRaii.PushFont(M3.LabelSmall);
-				drawList.AddText(new Vector2(textX, top + titleHeight + (2f * Scale)), M3.U32(s.OnSurfaceVariant, 0.9f), version);
+				drawList.AddText(new Vector2(textX, top + titleHeight + (2f * Scale)), M3.TextU32(s.OnSurfaceVariant, 0.9f), version);
 			}
 		}
 

@@ -17,7 +17,7 @@ public static partial class M3Widgets
 
 	public static bool RangeSlider(string id, ref float low, ref float high, float min, float max, float width, string format = "%.2f", bool enabled = true, float step = 0f, float minSpan = 0f, string? displayValue = null)
 	{
-		return RangeCore(id, ref low, ref high, min, max, width, format, false, enabled, step, minSpan, displayValue, true);
+		return RangeSliderFloatCore(id, ref low, ref high, min, max, width, format, enabled, step, minSpan, displayValue, true);
 	}
 
 	public static bool RangeSliderInt(string id, ref int low, ref int high, int min, int max, float width, bool enabled = true, int step = 0, int minSpan = 0, string? displayValue = null)
@@ -25,17 +25,32 @@ public static partial class M3Widgets
 		return RangeSliderIntCore(id, ref low, ref high, min, max, width, enabled, step, minSpan, displayValue, true);
 	}
 
+	private static bool RangeSliderFloatCore(string id, ref float low, ref float high, float min, float max, float width, string format, bool enabled, float step, float minSpan, string? displayValue, bool reserveReadout)
+	{
+		double lowValue = low;
+		double highValue = high;
+		if (!RangeCore(id, ref lowValue, ref highValue, min, max, width, format, false, enabled, step, minSpan, displayValue, reserveReadout))
+		{
+			return false;
+		}
+
+		var changed = low != (float)lowValue || high != (float)highValue;
+		low = (float)lowValue;
+		high = (float)highValue;
+		return changed;
+	}
+
 	private static bool RangeSliderIntCore(string id, ref int low, ref int high, int min, int max, float width, bool enabled, int step, int minSpan, string? displayValue, bool reserveReadout)
 	{
-		float lowValue = low;
-		float highValue = high;
+		double lowValue = low;
+		double highValue = high;
 		if (!RangeCore(id, ref lowValue, ref highValue, min, max, width, string.Empty, true, enabled, step, minSpan, displayValue, reserveReadout))
 		{
 			return false;
 		}
 
-		low = (int)MathF.Round(lowValue);
-		high = (int)MathF.Round(highValue);
+		low = (int)Math.Round(lowValue);
+		high = (int)Math.Round(highValue);
 		return true;
 	}
 
@@ -47,7 +62,7 @@ public static partial class M3Widgets
 
 		var row = M3SettingRow.Begin(display, supporting, controlSize, disabled: !enabled);
 		ImGui.SetCursorScreenPos(row.ControlPosition);
-		var changed = RangeCore(id, ref low, ref high, min, max, trackWidth, format, false, enabled, step, minSpan, null, false);
+		var changed = RangeSliderFloatCore(id, ref low, ref high, min, max, trackWidth, format, enabled, step, minSpan, null, false);
 		M3SettingRow.End(row);
 		return changed;
 	}
@@ -71,9 +86,9 @@ public static partial class M3Widgets
 		return string.Concat(FormatValue(format, low), " - ", FormatValue(format, high));
 	}
 
-	private static float RangeHandleX(float value, float min, float range, float trackLeft, float trackRight)
+	private static float RangeHandleX(double value, double min, double range, float trackLeft, float trackRight)
 	{
-		return float.Lerp(trackLeft, trackRight, range > 0f ? Math.Clamp((value - min) / range, 0f, 1f) : 0f);
+		return float.Lerp(trackLeft, trackRight, range > 0f ? (float)Math.Clamp((value - min) / range, 0f, 1f) : 0f);
 	}
 
 	private static int NearestThumb(float mouseX, float lowX, float highX, bool lowAtMin)
@@ -88,31 +103,36 @@ public static partial class M3Widgets
 		return mouseX > highX || (mouseX == highX && lowAtMin) ? 1 : 0;
 	}
 
-	private static float SnapRangeBound(float value, float min, float max, float step, bool integer, bool floorToLimit)
+	private static double SnapRangeBound(double value, double min, double max, double step, bool integer, bool floorToLimit)
 	{
 		if (integer)
 		{
-			if (step > 1f)
-			{
-				var steps = (value - min) / step;
-				var index = floorToLimit ? MathF.Floor(steps) : MathF.Ceiling(steps);
-				return Math.Clamp(min + (index * step), min, max);
-			}
-
-			return Math.Clamp(floorToLimit ? MathF.Floor(value) : MathF.Ceiling(value), min, max);
+			step = Math.Max(1, step);
 		}
 
-		if (step > 0f)
+		if (step > 0)
 		{
-			var steps = (value - min) / step;
-			var index = floorToLimit ? MathF.Floor(steps) : MathF.Ceiling(steps);
-			return Math.Clamp(min + (index * step), min, max);
+			var steps = integer ? (value - min) / step : ((float)value - (float)min) / (float)step;
+			var index = floorToLimit ? Math.Floor(steps) : Math.Ceiling(steps);
+			value = min + (index * step);
 		}
 
 		return Math.Clamp(value, min, max);
 	}
 
-	private static bool RangeCore(string id, ref float low, ref float high, float min, float max, float width, string format, bool integer, bool enabled, float step, float minSpan, string? displayValue, bool reserveReadout)
+	private static double SnapRangeValue(double value, double min, double max, double step, bool integer)
+	{
+		if (!integer)
+		{
+			return step > 0 ? Snap((float)value, (float)min, (float)max, (float)step) : value;
+		}
+
+		value = Math.Round(value);
+
+		return step > 0 ? Math.Clamp(min + (Math.Round((value - min) / step) * step), min, max) : value;
+	}
+
+	private static bool RangeCore(string id, ref double low, ref double high, double min, double max, float width, string format, bool integer, bool enabled, double step, double minSpan, string? displayValue, bool reserveReadout)
 	{
 		var scale = M3.Scale;
 		var s = M3.Scheme;
@@ -122,11 +142,11 @@ public static partial class M3Widgets
 			(min, max) = (max, min);
 		}
 
-		minSpan = MathF.Max(minSpan, 0f);
-		var safeLow = float.IsFinite(low) ? low : min;
-		var safeHigh = float.IsFinite(high) ? high : max;
-		var lo = Math.Clamp(MathF.Min(safeLow, safeHigh), min, max);
-		var hi = Math.Clamp(MathF.Max(safeLow, safeHigh), min, max);
+		minSpan = Math.Max(minSpan, 0f);
+		var safeLow = double.IsFinite(low) ? low : min;
+		var safeHigh = double.IsFinite(high) ? high : max;
+		var lo = Math.Clamp(Math.Min(safeLow, safeHigh), min, max);
+		var hi = Math.Clamp(Math.Max(safeLow, safeHigh), min, max);
 
 		bool clicked;
 		using (ImRaii.PushStyle(ImGuiStyleVar.DisabledAlpha, 1f, !enabled))
@@ -203,19 +223,12 @@ public static partial class M3Widgets
 		{
 			var fraction = Math.Clamp((mouseX - trackLeft) / MathF.Max(trackRight - trackLeft, 1f), 0f, 1f);
 			var v = min + (fraction * range);
-			if (integer)
-			{
-				v = step > 1f ? Snap((long)MathF.Round(v), (int)min, (int)max, (int)step) : MathF.Round(v);
-			}
-			else if (step > 0f)
-			{
-				v = Snap(v, min, max, step);
-			}
+			v = SnapRangeValue(v, min, max, step, integer);
 
 			if (activeThumb == 0)
 			{
 				var limit = SnapRangeBound(hi - minSpan, min, max, step, integer, true);
-				v = MathF.Max(MathF.Min(v, limit), min);
+				v = Math.Max(Math.Min(v, limit), min);
 				if (v != lo)
 				{
 					lo = v;
@@ -225,7 +238,7 @@ public static partial class M3Widgets
 			else
 			{
 				var limit = SnapRangeBound(lo + minSpan, min, max, step, integer, false);
-				v = MathF.Min(MathF.Max(v, limit), max);
+				v = Math.Min(Math.Max(v, limit), max);
 				if (v != hi)
 				{
 					hi = v;
@@ -269,17 +282,10 @@ public static partial class M3Widgets
 					if (focusThumb == 0)
 					{
 						var next = lo + (deltaDir * nudge);
-						if (integer)
-						{
-							next = step > 1f ? Snap((long)MathF.Round(next), (int)min, (int)max, (int)step) : MathF.Round(next);
-						}
-						else if (step > 0f)
-						{
-							next = Snap(next, min, max, step);
-						}
+						next = SnapRangeValue(next, min, max, step, integer);
 
 						var limit = SnapRangeBound(hi - minSpan, min, max, step, integer, true);
-						next = MathF.Max(MathF.Min(next, limit), min);
+						next = Math.Max(Math.Min(next, limit), min);
 						if (next != lo)
 						{
 							lo = next;
@@ -289,17 +295,10 @@ public static partial class M3Widgets
 					else
 					{
 						var next = hi + (deltaDir * nudge);
-						if (integer)
-						{
-							next = step > 1f ? Snap((long)MathF.Round(next), (int)min, (int)max, (int)step) : MathF.Round(next);
-						}
-						else if (step > 0f)
-						{
-							next = Snap(next, min, max, step);
-						}
+						next = SnapRangeValue(next, min, max, step, integer);
 
 						var limit = SnapRangeBound(lo + minSpan, min, max, step, integer, false);
-						next = MathF.Min(MathF.Max(next, limit), max);
+						next = Math.Min(Math.Max(next, limit), max);
 						if (next != hi)
 						{
 							hi = next;
@@ -359,30 +358,30 @@ public static partial class M3Widgets
 
 		M3Draw.FocusRing(itemMin, itemMax, height * 0.5f);
 
-		var readoutColor = M3.U32(s.OnSurfaceVariant, enabled ? 1f : M3.DisabledContent);
+		var readoutColor = M3.TextU32(s.OnSurfaceVariant, enabled ? 1f : M3.DisabledContent);
 		var readoutX = itemMax.X + (10f * scale);
-		var readout = displayValue ?? (integer ? SliderIntReadout(key, (int)MathF.Round(lo), (int)MathF.Round(hi), true) : SliderReadout(key, format, lo, hi, true));
+		var readout = displayValue ?? (integer ? SliderIntReadout(key, (int)Math.Round(lo), (int)Math.Round(hi), true) : SliderReadout(key, format, (float)lo, (float)hi, true));
 		var readoutSize = ImGui.CalcTextSize(readout);
 		drawList.AddText(new Vector2(readoutX, centerY - (readoutSize.Y * 0.5f)), readoutColor, readout);
 
 		if (active)
 		{
 			var value = activeThumb == 0 ? lo : hi;
-			var bubble = integer ? SliderReadout(key ^ (activeThumb == 0 ? 1u : 2u), (int)MathF.Round(value)) : FormatValue(format, value);
+			var bubble = integer ? SliderReadout(key ^ (activeThumb == 0 ? 1u : 2u), (int)Math.Round(value)) : FormatValue(format, (float)value);
 			var textSize = ImGui.CalcTextSize(bubble);
 			var padding = new Vector2(8f, 4f) * scale;
 			var bubbleMin = new Vector2(topCenter.X - (textSize.X * 0.5f) - padding.X, itemMin.Y - textSize.Y - (padding.Y * 2f) - (6f * scale));
 			var bubbleMax = bubbleMin + textSize + (padding * 2f);
 			var foreground = ImGui.GetForegroundDrawList();
 			foreground.AddRectFilled(bubbleMin, bubbleMax, M3.U32(s.InverseSurface), M3.ShapeSmall);
-			foreground.AddText(bubbleMin + padding, M3.U32(s.InverseOnSurface), bubble);
+			foreground.AddText(bubbleMin + padding, M3.TextU32(s.InverseOnSurface), bubble);
 		}
 
 		if (reserveReadout && !string.IsNullOrEmpty(readout))
 		{
 			var gutter = displayValue != null ? SliderValueGutter(readout)
 				: integer ? SliderIntGutter((int)min, (int)max, true)
-				: SliderGutter(format, min, max, true);
+				: SliderGutter(format, (float)min, (float)max, true);
 			ReserveReadoutSpace(itemMax.X + gutter);
 		}
 

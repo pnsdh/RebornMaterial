@@ -162,7 +162,7 @@ public static class M3Navigation
 		var available = MathF.Max(16f * scale, max.X - textX - (12f * scale) - badgeRoom);
 		var label = Truncate(item.Label, available);
 		var labelSize = ImGui.CalcTextSize(label);
-		drawList.AddText(new Vector2(textX, min.Y + ((height - labelSize.Y) * 0.5f)), M3.U32(textColor), label);
+		drawList.AddText(new Vector2(textX, min.Y + ((height - labelSize.Y) * 0.5f)), M3.TextU32(textColor), label);
 
 		if (!string.IsNullOrEmpty(item.Badge))
 		{
@@ -170,7 +170,7 @@ public static class M3Navigation
 			var badgeMax = new Vector2(max.X - (12f * scale), min.Y + ((height + badgeSize.Y + (badgePadding.Y * 2f)) * 0.5f));
 			var badgeMin = badgeMax - badgeSize - (badgePadding * 2f);
 			drawList.AddRectFilled(badgeMin, badgeMax, M3.U32(s.Error, 0.9f), M3.ShapeFull);
-			drawList.AddText(badgeMin + badgePadding, M3.U32(s.OnError), item.Badge);
+			drawList.AddText(badgeMin + badgePadding, M3.TextU32(s.OnError), item.Badge);
 		}
 
 		M3Draw.FocusRing(min, max, rounding);
@@ -237,7 +237,7 @@ public static class M3Navigation
 			var textColor = M3ColorMath.Mix(M3.Alpha(s.OnSurfaceVariant, 0.9f), s.OnSurface, selection);
 			drawList.AddText(
 				new Vector2(min.X + ((width - labelSize.X) * 0.5f), indicatorMax.Y + (4f * scale)),
-				M3.U32(textColor), label);
+				M3.TextU32(textColor), label);
 		}
 
 		M3Draw.FocusRing(indicatorMin, indicatorMax, indicatorSize.Y * 0.5f);
@@ -512,7 +512,7 @@ public static class M3Navigation
 						labelPosition = new Vector2(contentLeft + inlineIcon, tabMin.Y + ((height - labelSize.Y) * 0.5f));
 					}
 
-					stripDrawList.AddText(labelPosition, M3.U32(content), label);
+					stripDrawList.AddText(labelPosition, M3.TextU32(content), label);
 
 					if (badgeSize.X > 0f)
 					{

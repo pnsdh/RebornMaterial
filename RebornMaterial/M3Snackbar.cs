@@ -242,7 +242,7 @@ public static class M3Snackbar
 		}
 
 		var textSize = ImGui.CalcTextSize(label);
-		drawList.AddText(min + ((max - min - textSize) * 0.5f), M3.U32(s.InversePrimary), label);
+		drawList.AddText(min + ((max - min - textSize) * 0.5f), M3.TextU32(s.InversePrimary), label);
 		return pressed;
 	}
 }

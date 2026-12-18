@@ -73,7 +73,7 @@ public static partial class M3Widgets
 			cursorX += iconWidth + gap;
 		}
 
-		drawList.AddText(new Vector2(cursorX, min.Y + ((height - textSize.Y) * 0.5f)), M3.U32(content), label);
+		drawList.AddText(new Vector2(cursorX, min.Y + ((height - textSize.Y) * 0.5f)), M3.TextU32(content), label);
 
 		if (trailingIcon != FontAwesomeIcon.None)
 		{
@@ -152,7 +152,7 @@ public static partial class M3Widgets
 		}
 
 		var textSize = ImGui.CalcTextSize(label);
-		drawList.AddText(new Vector2(cursorX, min.Y + ((size.Y - textSize.Y) * 0.5f)), M3.U32(M3.Scheme.OnSurface, 0.95f), label);
+		drawList.AddText(new Vector2(cursorX, min.Y + ((size.Y - textSize.Y) * 0.5f)), M3.TextU32(M3.Scheme.OnSurface, 0.95f), label);
 
 		if (interactive)
 		{
@@ -223,7 +223,7 @@ public static partial class M3Widgets
 		}
 
 		var textSize = ImGui.CalcTextSize(label);
-		drawList.AddText(new Vector2(cursorX, min.Y + ((size.Y - textSize.Y) * 0.5f)), M3.U32(M3.Scheme.OnSurface, 0.95f), label);
+		drawList.AddText(new Vector2(cursorX, min.Y + ((size.Y - textSize.Y) * 0.5f)), M3.TextU32(M3.Scheme.OnSurface, 0.95f), label);
 
 		if (interactive)
 		{
@@ -301,7 +301,7 @@ public static partial class M3Widgets
 		}
 
 		var textSize = ImGui.CalcTextSize(label);
-		drawList.AddText(new Vector2(cursorX, min.Y + ((height - textSize.Y) * 0.5f)), M3.U32(content), label);
+		drawList.AddText(new Vector2(cursorX, min.Y + ((height - textSize.Y) * 0.5f)), M3.TextU32(content), label);
 
 		var removeCenter = removeMin + (new Vector2(removeWidth, height) * 0.5f);
 		if (removeHovered || removeHeld)
@@ -389,6 +389,6 @@ public static partial class M3Widgets
 		var textSize = ImGui.CalcTextSize(text);
 
 		var onFill = color is null ? s.OnError : M3.ContentOn(fill);
-		drawList.AddText(center - (textSize * 0.5f), M3.U32(onFill), text);
+		drawList.AddText(center - (textSize * 0.5f), M3.TextU32(onFill), text);
 	}
 }

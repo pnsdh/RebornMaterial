@@ -19,6 +19,8 @@ public static partial class M3Widgets
 	private static void ResetCombos()
 	{
 		_comboQueries.Clear();
+		_comboPopupIds.Clear();
+		_comboPreviews.Clear();
 		_comboMatches.Clear();
 		_comboWidths.Clear();
 		_enumLabels.Clear();
@@ -265,7 +267,7 @@ public static partial class M3Widgets
 		var display = M3Navigation.Truncate(label, MathF.Max(8f * scale, max.X - x - ComboChevronWidth - ComboTextInset));
 		var textSize = ImGui.CalcTextSize(display);
 		var textColor = placeholder ? s.OnSurfaceVariant : s.OnSurface;
-		drawList.AddText(new Vector2(x, min.Y + ((height - textSize.Y) * 0.5f)), M3.U32(textColor, 0.95f * dim), display);
+		drawList.AddText(new Vector2(x, min.Y + ((height - textSize.Y) * 0.5f)), M3.TextU32(textColor, 0.95f * dim), display);
 
 		var chevron = new Vector2(max.X - (16f * scale), min.Y + (height * 0.5f));
 		var arm = 4.5f * scale;

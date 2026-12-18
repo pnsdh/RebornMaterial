@@ -143,7 +143,7 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 		using (ImRaii.PushFont(M3.TitleMedium))
 		{
 			clippedTitle = M3Navigation.Truncate(title, textWidth);
-			drawList.AddText(new Vector2(textX, textY), M3.U32(s.OnSurface), clippedTitle);
+			drawList.AddText(new Vector2(textX, textY), M3.TextU32(s.OnSurface), clippedTitle);
 		}
 
 		if (clippedTitle != title && M3Draw.MouseOver(new Vector2(textX, textY), new Vector2(textX + textWidth, textY + titleHeight)))
@@ -155,7 +155,7 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 		{
 			var statusY = textY + titleHeight + lineGap;
 			var clipped = M3Navigation.Truncate(status, textWidth);
-			drawList.AddText(new Vector2(textX, statusY), M3.U32(statusColor ?? s.OnSurfaceVariant), clipped);
+			drawList.AddText(new Vector2(textX, statusY), M3.TextU32(statusColor ?? s.OnSurfaceVariant), clipped);
 			if (clipped != status && M3Draw.MouseOver(new Vector2(textX, statusY), new Vector2(textX + textWidth, statusY + statusHeight)))
 			{
 				M3Tooltip.Show(status);

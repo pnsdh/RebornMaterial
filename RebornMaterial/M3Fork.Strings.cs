@@ -149,6 +149,7 @@ public static partial class M3Fork
 		["Amber"] = "호박색",
 		["Violet"] = "보라",
 		["Crimson"] = "진홍",
+		["Graphite"] = "흑연",
 		["{0} (default)"] = "{0} (기본)",
 
 		// Window bar and window options
@@ -203,6 +204,9 @@ public static partial class M3Fork
 			= "전체 색 구성이 이 색 하나에서 만들어집니다. 준비된 색을 고르거나, 마지막 견본에서 직접 고르세요.",
 		["Text size"] = "글자 크기",
 		["Scales the text, on top of Dalamud's own font size."] = "Dalamud의 글꼴 크기에 더해 글자 크기를 조절합니다.",
+		["Text contrast"] = "글자 대비",
+		["Brightens text and descriptions against the background. 0% is the standard look."]
+			= "글자와 설명을 배경보다 더 또렷하게 합니다. 0%가 기본 모습입니다.",
 		["Control size"] = "컨트롤 크기",
 		["Scales buttons, switches, fields and the other controls."] = "버튼, 스위치, 입력란 같은 컨트롤의 크기를 조절합니다.",
 		["Spacing"] = "간격",
@@ -231,7 +235,8 @@ public static partial class M3Fork
 			= "클릭이 창을 통과합니다. 창을 다시 쓰려면 여기서 끄세요.",
 		["Blurs the game world behind the window."] = "창 뒤의 게임 화면을 흐리게 합니다.",
 		["Window opacity"] = "창 불투명도",
-		["Adjusts the transparency of the window and its contents."] = "창과 내용의 투명도를 조절합니다.",
+		["Fades the window and its controls. Text stays solid so it remains readable."]
+			= "창과 컨트롤을 투명하게 합니다. 글자는 그대로 두어 읽을 수 있습니다.",
 		["Reset window"] = "창 되돌리기",
 	};
 }

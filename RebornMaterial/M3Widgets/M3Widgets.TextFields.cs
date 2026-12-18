@@ -198,7 +198,7 @@ public static partial class M3Widgets
 			var currentFontSize = float.Lerp(bodyFontSize, smallFontSize, floating);
 			var clipRight = float.Lerp(textRight, maxNotchEnd - (2f * scale), floating);
 			drawList.PushClipRect(new Vector2(min.X, origin.Y - (2f * scale)), new Vector2(MathF.Max(min.X + 1f, clipRight), max.Y), true);
-			drawList.AddText(ImGui.GetFont(), currentFontSize, labelPos, M3.U32(labelColor), floatingLabel);
+			drawList.AddText(ImGui.GetFont(), currentFontSize, labelPos, M3.TextU32(labelColor), floatingLabel);
 			drawList.PopClipRect();
 		}
 
@@ -207,12 +207,12 @@ public static partial class M3Widgets
 		{
 			if (prefixWidth > 0f)
 			{
-				drawList.AddText(new Vector2(prefixLeft, affixY), M3.U32(s.OnSurfaceVariant, dim), options.Prefix);
+				drawList.AddText(new Vector2(prefixLeft, affixY), M3.TextU32(s.OnSurfaceVariant, dim), options.Prefix);
 			}
 
 			if (suffixWidth > 0f)
 			{
-				drawList.AddText(new Vector2(textRight + (4f * scale), affixY), M3.U32(s.OnSurfaceVariant, dim), options.Suffix);
+				drawList.AddText(new Vector2(textRight + (4f * scale), affixY), M3.TextU32(s.OnSurfaceVariant, dim), options.Suffix);
 			}
 		}
 
@@ -267,7 +267,7 @@ public static partial class M3Widgets
 			var counterWidth = counter == null ? 0f : ImGui.CalcTextSize(counter).X + (16f * scale);
 			if (counter != null)
 			{
-				drawList.AddText(new Vector2(max.X - paddingX - (counterWidth - (16f * scale)), max.Y + (4f * scale)), M3.U32(supportColor), counter);
+				drawList.AddText(new Vector2(max.X - paddingX - (counterWidth - (16f * scale)), max.Y + (4f * scale)), M3.TextU32(supportColor), counter);
 				bottom = MathF.Max(bottom, max.Y + (4f * scale) + ImGui.GetTextLineHeight());
 			}
 
@@ -344,7 +344,7 @@ public static partial class M3Widgets
 		if (hasLabel)
 		{
 			using var font = ImRaii.PushFont(M3.LabelSmall);
-			drawList.AddText(new Vector2(min.X + paddingX, min.Y - (smallFontSize * 0.5f)), M3.U32(error ? s.Error : focused ? s.Primary : s.OnSurfaceVariant, dim), label);
+			drawList.AddText(new Vector2(min.X + paddingX, min.Y - (smallFontSize * 0.5f)), M3.TextU32(error ? s.Error : focused ? s.Primary : s.OnSurfaceVariant, dim), label);
 		}
 
 		var bottom = max.Y;
@@ -356,7 +356,7 @@ public static partial class M3Widgets
 			var counterWidth = counter == null ? 0f : ImGui.CalcTextSize(counter).X + (16f * scale);
 			if (counter != null)
 			{
-				drawList.AddText(new Vector2(max.X - paddingX - (counterWidth - (16f * scale)), max.Y + (4f * scale)), M3.U32(supportColor), counter);
+				drawList.AddText(new Vector2(max.X - paddingX - (counterWidth - (16f * scale)), max.Y + (4f * scale)), M3.TextU32(supportColor), counter);
 				bottom = MathF.Max(bottom, max.Y + (4f * scale) + ImGui.GetTextLineHeight());
 			}
 

@@ -174,7 +174,7 @@ public static partial class M3Widgets
 		if (!display.IsEmpty)
 		{
 			drawList.AddText(new Vector2(min.X + hit.X + (4f * scale), min.Y + ((size.Y - textSize.Y) * 0.5f)),
-				M3.U32(error ? s.Error : s.OnSurface, enabled ? 0.95f : M3.DisabledContent), display);
+				M3.TextU32(error ? s.Error : s.OnSurface, enabled ? 0.95f : M3.DisabledContent), display);
 		}
 
 		M3Draw.FocusRing(min, min + size, M3.ShapeSmall);
@@ -302,7 +302,7 @@ public static partial class M3Widgets
 			DrawRadio(drawList, center, radio.X, progress, selected, hovered, held, enabled);
 
 			drawList.AddText(new Vector2(min.X + radio.X + labelGap, min.Y + ((height - textSize.Y) * 0.5f)),
-				M3.U32(s.OnSurface, enabled ? 0.95f : M3.DisabledContent), options[i]);
+				M3.TextU32(s.OnSurface, enabled ? 0.95f : M3.DisabledContent), options[i]);
 			M3Draw.FocusRing(min, ImGui.GetItemRectMax(), M3.ShapeSmall);
 
 			if (hovered)

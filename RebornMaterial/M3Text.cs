@@ -153,7 +153,7 @@ public static class M3Text
 	public static Scope Push(M3TypeRole role, Vector4? color = null)
 	{
 		ImGui.PushFont(M3.Font(role));
-		ImGui.PushStyleColor(ImGuiCol.Text, color ?? M3.Scheme.OnSurface);
+		ImGui.PushStyleColor(ImGuiCol.Text, M3.TextColor(color ?? M3.Scheme.OnSurface));
 		return new Scope(true, true);
 	}
 
@@ -165,7 +165,7 @@ public static class M3Text
 			ImGui.PushFont(pushed);
 		}
 
-		ImGui.PushStyleColor(ImGuiCol.Text, ColorOf(style));
+		ImGui.PushStyleColor(ImGuiCol.Text, M3.TextColor(ColorOf(style)));
 		return new Scope(true, font.HasValue);
 	}
 

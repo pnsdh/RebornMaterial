@@ -120,64 +120,6 @@ public static partial class M3Widgets
 		return SliderIntCore(id, ref value, min, max, displayValue, width, logarithmic, enabled, step, true);
 	}
 
-	internal static bool IsValidFloatFormat(string? format)
-	{
-		if (string.IsNullOrEmpty(format))
-		{
-			return false;
-		}
-
-		var percent = -1;
-		for (var i = 0; i < format.Length - 1; i++)
-		{
-			if (format[i] != '%')
-			{
-				continue;
-			}
-
-			if (format[i + 1] == '%')
-			{
-				i++;
-				continue;
-			}
-
-			percent = i;
-			break;
-		}
-
-		if (percent < 0)
-		{
-			return false;
-		}
-
-		var cursor = percent + 1;
-		while (cursor < format.Length && format[cursor] is '-' or '+' or ' ' or '#' or '0')
-		{
-			cursor++;
-		}
-
-		while (cursor < format.Length && char.IsAsciiDigit(format[cursor]))
-		{
-			cursor++;
-		}
-
-		if (cursor < format.Length && format[cursor] == '.')
-		{
-			cursor++;
-			while (cursor < format.Length && char.IsAsciiDigit(format[cursor]))
-			{
-				cursor++;
-			}
-		}
-
-		while (cursor < format.Length && format[cursor] is 'l' or 'h')
-		{
-			cursor++;
-		}
-
-		return cursor < format.Length && format[cursor] is 'f' or 'F' or 'g' or 'G' or 'e' or 'E';
-	}
-
 	private static bool SliderCore(string id, ref float value, float min, float max, string? displayValue, string? format, float width, bool logarithmic, bool enabled, float step, bool reserveReadout)
 	{
 		var scale = M3.Scale;
@@ -185,7 +127,7 @@ public static partial class M3Widgets
 		var editing = ImGuiP.TempInputIsActive(key);
 		var flags = ImGuiSliderFlags.AlwaysClamp | ImGuiSliderFlags.NoRoundToFormat | (logarithmic ? ImGuiSliderFlags.Logarithmic : ImGuiSliderFlags.None);
 		var before = value;
-		var sliderFormat = IsValidFloatFormat(format) ? format! : "%.2f";
+		var sliderFormat = NativeFloatFormat(format);
 		bool changed;
 
 		using (ImRaii.Disabled(!enabled))
@@ -359,7 +301,7 @@ public static partial class M3Widgets
 		if (hasReadout)
 		{
 			drawList.AddText(new Vector2(itemMax.X + (10f * scale), centerY - (textSize.Y * 0.5f)),
-				M3.U32(s.OnSurfaceVariant, enabled ? 1f : M3.DisabledContent), displayValue);
+				M3.TextU32(s.OnSurfaceVariant, enabled ? 1f : M3.DisabledContent), displayValue);
 		}
 
 		if (!editing)
@@ -435,7 +377,7 @@ public static partial class M3Widgets
 				var bubbleMax = bubbleMin + textSize + (padding * 2f);
 				var foreground = ImGui.GetForegroundDrawList();
 				foreground.AddRectFilled(bubbleMin, bubbleMax, M3.U32(s.InverseSurface), M3.ShapeSmall);
-				foreground.AddText(bubbleMin + padding, M3.U32(s.InverseOnSurface), displayValue);
+				foreground.AddText(bubbleMin + padding, M3.TextU32(s.InverseOnSurface), displayValue);
 			}
 		}
 
