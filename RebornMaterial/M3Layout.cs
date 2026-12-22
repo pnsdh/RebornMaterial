@@ -17,14 +17,22 @@ public static class M3Layout
 		var s = M3.Scheme;
 		ImGui.PushStyleColor(ImGuiCol.ChildBg, SurfaceBackground);
 		ImGui.PushStyleColor(ImGuiCol.Border, M3.Alpha(s.OutlineVariant, 0.6f));
-		ImGui.PushStyleVar(ImGuiStyleVar.ChildBorderSize, 1f);
+		ImGui.PushStyleVar(ImGuiStyleVar.ChildBorderSize, 1f * M3.Scale);
 		return new PanelScope(2, 1);
 	}
 
-	public readonly struct PanelScope(int colors, int styleVars) : IDisposable
+	public struct PanelScope(int colors, int styleVars) : IDisposable
 	{
+		private bool _disposed;
+
 		public void Dispose()
 		{
+			if (_disposed)
+			{
+				return;
+			}
+
+			_disposed = true;
 			if (styleVars > 0)
 			{
 				ImGui.PopStyleVar(styleVars);
@@ -76,13 +84,14 @@ public static class M3Layout
 
 	public static void RowTextFixed(string text, float width, float rowHeight, Vector4? color = null)
 	{
-		var size = ImGui.CalcTextSize(text);
+		var shown = M3Navigation.Truncate(text, MathF.Max(0f, width));
+		var size = ImGui.CalcTextSize(shown);
 		var min = ImGui.GetCursorScreenPos();
 		ImGui.Dummy(new Vector2(width, rowHeight));
 		ImGui.GetWindowDrawList().AddText(
 			new Vector2(min.X, min.Y + ((rowHeight - size.Y) * 0.5f)),
 			color.HasValue ? M3.TextU32(color.Value) : ImGui.GetColorU32(ImGuiCol.Text),
-			text);
+			shown);
 	}
 
 	public static void RowTextFixed(string text, float width, float rowHeight, M3TextStyle style)
@@ -93,40 +102,48 @@ public static class M3Layout
 
 	public static void CenteredFixed(string text, float width, float rowHeight, Vector4? color = null)
 	{
-		var size = ImGui.CalcTextSize(text);
+		var shown = M3Navigation.Truncate(text, MathF.Max(0f, width));
+		var size = ImGui.CalcTextSize(shown);
 		var min = ImGui.GetCursorScreenPos();
 		ImGui.Dummy(new Vector2(width, rowHeight));
 		ImGui.GetWindowDrawList().AddText(
 			new Vector2(min.X + MathF.Max(0f, (width - size.X) * 0.5f), min.Y + ((rowHeight - size.Y) * 0.5f)),
 			color.HasValue ? M3.TextU32(color.Value) : ImGui.GetColorU32(ImGuiCol.Text),
-			text);
+			shown);
 	}
 
 	public static void RightAlignedFixed(string text, float width, float rowHeight)
 	{
-		var size = ImGui.CalcTextSize(text);
+		var shown = M3Navigation.Truncate(text, MathF.Max(0f, width));
+		var size = ImGui.CalcTextSize(shown);
 		var min = ImGui.GetCursorScreenPos();
 		ImGui.Dummy(new Vector2(width, rowHeight));
 		ImGui.GetWindowDrawList().AddText(
 			new Vector2(min.X + MathF.Max(0f, width - size.X), min.Y + ((rowHeight - size.Y) * 0.5f)),
 			ImGui.GetColorU32(ImGuiCol.Text),
-			text);
+			shown);
 	}
 
 	public static void ClippedDraw<T>(IReadOnlyList<T> items, Action<T> draw, float rowHeight)
 	{
 		var clipper = ImGui.ImGuiListClipper();
-		clipper.Begin(items.Count, rowHeight);
-		while (clipper.Step())
+		try
 		{
-			for (var i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+			clipper.Begin(items.Count, rowHeight);
+			while (clipper.Step())
 			{
-				draw(items[i]);
+				var end = Math.Min(clipper.DisplayEnd, items.Count);
+				for (var i = clipper.DisplayStart; i < end; ++i)
+				{
+					draw(items[i]);
+				}
 			}
 		}
-
-		clipper.End();
-		clipper.Destroy();
+		finally
+		{
+			clipper.End();
+			clipper.Destroy();
+		}
 	}
 
 	public static bool IconListRow(string id, uint iconId, string label, bool selected, float iconSize, string? trailing = null,
@@ -149,6 +166,13 @@ public static class M3Layout
 			drawList.AddRectFilled(min, max, M3.U32(s.OnSurface, M3.StateHover), M3.ShapeSmall);
 		}
 
+		if (hovered)
+		{
+			ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+		}
+
+		M3Draw.FocusRing(min, max, M3.ShapeSmall);
+
 		var iconMin = min + new Vector2(M3.Space1, (height - iconSize) * 0.5f);
 		if (iconId > 0)
 		{
@@ -165,6 +189,11 @@ public static class M3Layout
 		var textX = iconMin.X + iconSize + M3.Space2;
 		var shown = M3Navigation.Truncate(label, MathF.Max(8f, max.X - textX - M3.Space2 - (trailingSize > 0f ? trailingSize + M3.Space2 : 0f)));
 		drawList.AddText(new Vector2(textX, textY), M3.TextU32(selected ? s.OnSecondaryContainer : s.OnSurface), shown);
+		if (!ReferenceEquals(shown, label) && (hovered || M3Tooltip.ItemFocused()))
+		{
+			M3Tooltip.Show(label);
+		}
+
 		return clicked;
 	}
 

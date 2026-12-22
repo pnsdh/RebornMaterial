@@ -128,7 +128,7 @@ public static partial class M3Fork
 				}
 
 				// Until this size is built, the Dalamud icon font stands in.
-				return Loaded(handle) ?? UiBuilder.IconFont;
+				return Loaded(handle) ?? Dalamud.Interface.UiBuilder.IconFont;
 			}
 		}
 	}
@@ -168,10 +168,11 @@ public static partial class M3Fork
 	/// Marks the colour swatch at <paramref name="center"/> as the one that opens the colour picker. While it shows
 	/// no colour of its own, it becomes a colour wheel (hues around the edge, white in the middle); once it shows
 	/// <paramref name="own"/>, a thin ring of hues stays around that colour. The swatch's outline is drawn again on
-	/// top, since the wheel's own edge isn't anti-aliased.
+	/// top, since the wheel's own edge isn't anti-aliased. The swatch has to be the last item.
 	/// </summary>
-	internal static void PickerSwatchMark(ImDrawListPtr drawList, Vector2 center, float radius, Vector4? own, bool hovered, float dim)
+	internal static void PickerSwatchMark(ImDrawListPtr drawList, Vector2 center, float radius, Vector4? own, bool enabled, float dim)
 	{
+		var hovered = enabled && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
 		const int segments = 48;
 		var scale = M3.Scale;
 		var inner = own is null ? 0f : radius - (3.5f * scale);
@@ -257,21 +258,58 @@ public static partial class M3Fork
 	}
 
 	/// <summary>
-	/// Where to draw <paramref name="icon"/> in <paramref name="font"/> at <paramref name="fontSize"/> so that the
-	/// glyph's inked shape, not its advance box, is centred on <paramref name="center"/>. Many Font Awesome glyphs
-	/// sit unevenly inside their advance width and line height, so centring the box leaves them off-centre.
+	/// How far to move <paramref name="icon"/> so its inked shape, not its advance box, sits in the middle of the box
+	/// <see cref="M3Draw.MeasureIcon"/> gives, times <paramref name="scale"/>.
 	/// </summary>
-	internal static unsafe Vector2 InkCenteredPosition(ImFontPtr font, float fontSize, FontAwesomeIcon icon, Vector2 center, Vector2 fallbackSize)
+	internal static unsafe Vector2 InkOffset(FontAwesomeIcon icon, float scale = 1f)
 	{
+		var font = IconFont;
 		var glyph = font.FindGlyph((ushort)icon);
-		if (glyph != null && glyph->X1 > glyph->X0 && glyph->Y1 > glyph->Y0 && font.FontSize > 0f)
+		if (glyph == null || glyph->X1 <= glyph->X0 || glyph->Y1 <= glyph->Y0 || font.FontSize <= 0f)
 		{
-			// Glyph bounds are in the font's own units, relative to the pen position.
-			var scale = fontSize / font.FontSize;
-			var ink = new Vector2((glyph->X0 + glyph->X1) * 0.5f, (glyph->Y0 + glyph->Y1) * 0.5f) * scale;
-			return center - ink;
+			return Vector2.Zero;
 		}
 
-		return center - (fallbackSize * 0.5f);
+		// Glyph bounds are in the font's own units, relative to the pen position; the box is one drawn line high.
+		var size = M3Draw.MeasureIcon(icon) * scale;
+		var ink = new Vector2(glyph->X0 + glyph->X1, glyph->Y0 + glyph->Y1) * (0.5f * size.Y / font.FontSize);
+		return (size * 0.5f) - ink;
+	}
+
+	/// <summary><see cref="M3Draw.MeasureIcon"/>, as wide as the slot leading icons share (<see cref="IconSlotWidth"/>).</summary>
+	internal static Vector2 MeasureSlot(FontAwesomeIcon icon, float minimum = 0f)
+	{
+		return M3Draw.MeasureIcon(icon) with { X = IconSlotWidth(minimum) };
+	}
+
+	/// <summary>Draws <paramref name="icon"/> centred in the slot <see cref="MeasureSlot"/> gives at <paramref name="position"/>.</summary>
+	internal static void SlotIcon(ImDrawListPtr drawList, FontAwesomeIcon icon, Vector2 position, Vector4 color, float minimum = 0f)
+	{
+		position.X += (IconSlotWidth(minimum) - M3Draw.MeasureIcon(icon).X) * 0.5f;
+		M3Draw.Icon(drawList, icon, position, color);
+	}
+
+	/// <summary>Widens <paramref name="iconSize"/> to the slot of a navigation item and returns how far in the icon goes.</summary>
+	internal static float SlotInset(in M3NavItem item, ref Vector2 iconSize, float minimum)
+	{
+		var slot = item.Texture != null ? MathF.Max(iconSize.X, minimum) : IconSlotWidth(minimum);
+		var inset = (slot - iconSize.X) * 0.5f;
+		iconSize.X = slot;
+		return inset;
+	}
+
+	/// <summary>
+	/// Whether a label at <paramref name="left"/> clears the one that ended at <paramref name="end"/> by
+	/// <paramref name="gap"/>; moves <paramref name="end"/> along when it does.
+	/// </summary>
+	internal static bool FitsAfter(ref float end, float left, float width, float gap)
+	{
+		if (left < end + gap)
+		{
+			return false;
+		}
+
+		end = left + width;
+		return true;
 	}
 }

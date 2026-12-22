@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility.Raii;
 
@@ -5,6 +6,20 @@ namespace RebornMaterial;
 
 public static partial class M3Widgets
 {
+	private static readonly string[] BadgeCounts = CreateBadgeCounts();
+	private static string? _lastRemoveLabel;
+	private static string _lastRemoveTooltip = string.Empty;
+
+	private static string[] CreateBadgeCounts()
+	{
+		var table = new string[1000];
+		for (var i = 0; i < table.Length; i++)
+		{
+			table[i] = i.ToString(CultureInfo.InvariantCulture);
+		}
+
+		return table;
+	}
 	public static float ChipHeight => M3.FitText(32f, 6f);
 
 	public static float ChipWidth(string label, FontAwesomeIcon icon = FontAwesomeIcon.None, FontAwesomeIcon trailingIcon = FontAwesomeIcon.None, IDalamudTextureWrap? texture = null)
@@ -30,7 +45,13 @@ public static partial class M3Widgets
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var height = ChipHeight;
-		var size = new Vector2(ChipWidth(label, icon, trailingIcon, texture), height);
+		var iconWidth = IconSlotWidth(icon, texture);
+		var gap = iconWidth > 0f ? 8f * scale : 0f;
+		var trailingSize = trailingIcon == FontAwesomeIcon.None ? Vector2.Zero : M3Draw.MeasureIcon(trailingIcon);
+		var trailingWidth = trailingIcon == FontAwesomeIcon.None ? 0f : trailingSize.X + (8f * scale);
+		var textSize = ImGui.CalcTextSize(label);
+		var width = textSize.X + (16f * scale * 2f) + (iconWidth > 0f ? iconWidth + (8f * scale) : 0f) + trailingWidth;
+		var size = new Vector2(width, height);
 		var tone = accent ?? s.Primary;
 
 		var pressed = DisabledButton(id, size, enabled);
@@ -61,10 +82,6 @@ public static partial class M3Widgets
 
 		M3Draw.Container(drawList, min, max, container, rounding, outline, 1f);
 
-		var iconWidth = IconSlotWidth(icon, texture);
-		var gap = iconWidth > 0f ? 8f * scale : 0f;
-		var trailingWidth = trailingIcon == FontAwesomeIcon.None ? 0f : M3Draw.MeasureIcon(trailingIcon).X + (8f * scale);
-		var textSize = ImGui.CalcTextSize(label);
 		var cursorX = min.X + ((size.X - (iconWidth + gap + textSize.X + trailingWidth)) * 0.5f);
 
 		if (iconWidth > 0f)
@@ -77,7 +94,6 @@ public static partial class M3Widgets
 
 		if (trailingIcon != FontAwesomeIcon.None)
 		{
-			var trailingSize = M3Draw.MeasureIcon(trailingIcon);
 			M3Draw.Icon(drawList, trailingIcon,
 				new Vector2(cursorX + textSize.X + (8f * scale), min.Y + ((height - trailingSize.Y) * 0.5f)), content);
 		}
@@ -107,22 +123,27 @@ public static partial class M3Widgets
 		return new Vector2(width, M3.FitText(24f, 3f));
 	}
 
-	public static bool Pill(string id, string label, Vector4 accent, FontAwesomeIcon icon = FontAwesomeIcon.None, string? tooltip = null, bool interactive = false)
+	public static bool Pill(string id, string label, Vector4 accent, FontAwesomeIcon icon = FontAwesomeIcon.None, string? tooltip = null, bool interactive = false, bool enabled = true)
 	{
 		var scale = M3.Scale;
-		var size = PillSize(label, icon);
+		var textSize = ImGui.CalcTextSize(label);
+		var iconSize = icon == FontAwesomeIcon.None ? Vector2.Zero : M3Draw.MeasureIcon(icon);
+		var width = textSize.X + (12f * scale * 2f) + (icon == FontAwesomeIcon.None ? 12f * scale : iconSize.X + (6f * scale));
+		var size = new Vector2(width, M3.FitText(24f, 3f));
+		var dim = enabled ? 1f : M3.DisabledContent;
 
 		var clicked = false;
 		if (interactive)
 		{
-			clicked = ImGui.InvisibleButton(id, size);
+			clicked = DisabledButton(id, size, enabled);
 		}
 		else
 		{
 			ImGui.Dummy(size);
 		}
 
-		var hovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || (interactive && M3Tooltip.ItemFocused());
+		var hovered = enabled && ImGui.IsItemHovered(ActiveHoverFlags);
 		var highlight = interactive && hovered;
 		var min = ImGui.GetItemRectMin();
 		var max = ImGui.GetItemRectMax();
@@ -134,32 +155,30 @@ public static partial class M3Widgets
 			ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 		}
 
-		drawList.AddRectFilled(min, max, M3.U32(accent, highlight ? 0.20f : 0.13f), rounding);
-		drawList.AddRect(min, max, M3.U32(accent, highlight ? 0.62f : 0.40f), rounding, ImDrawFlags.None, 1f * scale);
+		drawList.AddRectFilled(min, max, M3.U32(accent, (highlight ? 0.20f : 0.13f) * dim), rounding);
+		drawList.AddRect(min, max, M3.U32(accent, (highlight ? 0.62f : 0.40f) * dim), rounding, ImDrawFlags.None, 1f * scale);
 
 		var cursorX = min.X + (12f * scale);
 		if (icon == FontAwesomeIcon.None)
 		{
 			var radius = 3f * scale;
-			drawList.AddCircleFilled(new Vector2(cursorX + radius, min.Y + (size.Y * 0.5f)), radius, M3.U32(accent), 12);
+			drawList.AddCircleFilled(new Vector2(cursorX + radius, min.Y + (size.Y * 0.5f)), radius, M3.U32(accent, dim), 12);
 			cursorX += (radius * 2f) + (6f * scale);
 		}
 		else
 		{
-			var iconSize = M3Draw.MeasureIcon(icon);
-			M3Draw.Icon(drawList, icon, new Vector2(cursorX, min.Y + ((size.Y - iconSize.Y) * 0.5f)), accent);
+			M3Draw.Icon(drawList, icon, new Vector2(cursorX, min.Y + ((size.Y - iconSize.Y) * 0.5f)), M3.Alpha(accent, dim));
 			cursorX += iconSize.X + (6f * scale);
 		}
 
-		var textSize = ImGui.CalcTextSize(label);
-		drawList.AddText(new Vector2(cursorX, min.Y + ((size.Y - textSize.Y) * 0.5f)), M3.TextU32(M3.Scheme.OnSurface, 0.95f), label);
+		drawList.AddText(new Vector2(cursorX, min.Y + ((size.Y - textSize.Y) * 0.5f)), M3.TextU32(M3.Scheme.OnSurface, 0.95f * dim), label);
 
 		if (interactive)
 		{
 			M3Draw.FocusRing(min, max, rounding);
 		}
 
-		if (hovered)
+		if (mouseOver)
 		{
 			M3Tooltip.Show(tooltip);
 		}
@@ -176,23 +195,28 @@ public static partial class M3Widgets
 		return new Vector2(width, height);
 	}
 
-	public static bool Pill(string id, string label, Vector4 accent, IDalamudTextureWrap? texture, string? tooltip = null, bool interactive = false)
+	public static bool Pill(string id, string label, Vector4 accent, IDalamudTextureWrap? texture, string? tooltip = null, bool interactive = false, bool enabled = true)
 	{
 		var scale = M3.Scale;
 		var usable = M3Draw.Usable(texture);
-		var size = PillSize(label, usable ? texture : null);
+		var height = M3.FitText(24f, 3f);
+		var textSize = ImGui.CalcTextSize(label);
+		var width = textSize.X + (12f * scale * 2f) + (usable ? height - (6f * scale) : 12f * scale);
+		var size = new Vector2(width, height);
+		var dim = enabled ? 1f : M3.DisabledContent;
 
 		var clicked = false;
 		if (interactive)
 		{
-			clicked = ImGui.InvisibleButton(id, size);
+			clicked = DisabledButton(id, size, enabled);
 		}
 		else
 		{
 			ImGui.Dummy(size);
 		}
 
-		var hovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || (interactive && M3Tooltip.ItemFocused());
+		var hovered = enabled && ImGui.IsItemHovered(ActiveHoverFlags);
 		var highlight = interactive && hovered;
 		var min = ImGui.GetItemRectMin();
 		var max = ImGui.GetItemRectMax();
@@ -204,33 +228,32 @@ public static partial class M3Widgets
 			ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 		}
 
-		drawList.AddRectFilled(min, max, M3.U32(accent, highlight ? 0.20f : 0.13f), rounding);
-		drawList.AddRect(min, max, M3.U32(accent, highlight ? 0.62f : 0.40f), rounding, ImDrawFlags.None, 1f * scale);
+		drawList.AddRectFilled(min, max, M3.U32(accent, (highlight ? 0.20f : 0.13f) * dim), rounding);
+		drawList.AddRect(min, max, M3.U32(accent, (highlight ? 0.62f : 0.40f) * dim), rounding, ImDrawFlags.None, 1f * scale);
 
 		var cursorX = min.X + (12f * scale);
 		if (!usable)
 		{
 			var radius = 3f * scale;
-			drawList.AddCircleFilled(new Vector2(cursorX + radius, min.Y + (size.Y * 0.5f)), radius, M3.U32(accent), 12);
+			drawList.AddCircleFilled(new Vector2(cursorX + radius, min.Y + (size.Y * 0.5f)), radius, M3.U32(accent, dim), 12);
 			cursorX += (radius * 2f) + (6f * scale);
 		}
 		else
 		{
 			var iconSize = size.Y - (6f * scale);
 			cursorX = min.X + (6f * scale);
-			M3Draw.Texture(drawList, texture, new Vector2(cursorX, min.Y + (3f * scale)), iconSize);
+			M3Draw.Texture(drawList, texture, new Vector2(cursorX, min.Y + (3f * scale)), iconSize, dim);
 			cursorX += iconSize + (6f * scale);
 		}
 
-		var textSize = ImGui.CalcTextSize(label);
-		drawList.AddText(new Vector2(cursorX, min.Y + ((size.Y - textSize.Y) * 0.5f)), M3.TextU32(M3.Scheme.OnSurface, 0.95f), label);
+		drawList.AddText(new Vector2(cursorX, min.Y + ((size.Y - textSize.Y) * 0.5f)), M3.TextU32(M3.Scheme.OnSurface, 0.95f * dim), label);
 
 		if (interactive)
 		{
 			M3Draw.FocusRing(min, max, rounding);
 		}
 
-		if (hovered)
+		if (mouseOver)
 		{
 			M3Tooltip.Show(tooltip);
 		}
@@ -257,16 +280,20 @@ public static partial class M3Widgets
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var height = ChipHeight;
-		var width = InputChipWidth(label, icon);
-		var removeWidth = InputChipRemoveWidth;
+		var removeWidth = height;
+		var textSize = ImGui.CalcTextSize(label);
+		var iconSize = icon == FontAwesomeIcon.None ? Vector2.Zero : M3Draw.MeasureIcon(icon);
+		var width = (12f * scale) + textSize.X + removeWidth + (icon == FontAwesomeIcon.None ? 0f : iconSize.X + (8f * scale));
 		var tone = enabled ? accent ?? s.Primary : M3.Alpha(s.OnSurface, M3.DisabledContent);
 
 		using var idScope = ImRaii.PushId(id);
+		ImGui.BeginGroup();
 		var pressed = DisabledButton("##body", new Vector2(width - removeWidth, height), enabled);
 		var bodyMouseOver = ImGui.IsItemHovered(MouseOverFlags);
 		var bodyHovered = IsHovered(enabled);
 		var bodyHeld = enabled && ImGui.IsItemActive();
 		var bodyFocused = ImGui.IsItemFocused();
+		var bodyTipFocus = bodyFocused && M3Tooltip.ItemFocused();
 		var min = ImGui.GetItemRectMin();
 		var max = min + new Vector2(width, height);
 
@@ -278,6 +305,8 @@ public static partial class M3Widgets
 		var removeMin = ImGui.GetItemRectMin();
 		var removeMax = ImGui.GetItemRectMax();
 		var removeFocused = ImGui.IsItemFocused();
+		var removeTipFocus = removeFocused && M3Tooltip.ItemFocused();
+		ImGui.EndGroup();
 
 		var drawList = ImGui.GetWindowDrawList();
 		var rounding = M3.ShapeSmall;
@@ -295,12 +324,10 @@ public static partial class M3Widgets
 		var cursorX = min.X + (12f * scale);
 		if (icon != FontAwesomeIcon.None)
 		{
-			var iconSize = M3Draw.MeasureIcon(icon);
 			M3Draw.Icon(drawList, icon, new Vector2(cursorX, min.Y + ((height - iconSize.Y) * 0.5f)), tone);
 			cursorX += iconSize.X + (8f * scale);
 		}
 
-		var textSize = ImGui.CalcTextSize(label);
 		drawList.AddText(new Vector2(cursorX, min.Y + ((height - textSize.Y) * 0.5f)), M3.TextU32(content), label);
 
 		var removeCenter = removeMin + (new Vector2(removeWidth, height) * 0.5f);
@@ -330,11 +357,17 @@ public static partial class M3Widgets
 			ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 		}
 
-		if (removeMouseOver && enabled)
+		if ((removeMouseOver || removeTipFocus) && enabled)
 		{
-			M3Tooltip.Show(string.Format(M3Fork.T("Remove {0}"), label));
+			if (_lastRemoveLabel != label)
+			{
+				_lastRemoveLabel = label;
+				_lastRemoveTooltip = $"Remove {label}";
+			}
+
+			M3Tooltip.Show(string.Format(M3Localization.T("Remove {0}"), label));
 		}
-		else if (bodyMouseOver || removeMouseOver)
+		else if (bodyMouseOver || bodyTipFocus || removeMouseOver)
 		{
 			M3Tooltip.Show(tooltip);
 		}
@@ -358,23 +391,49 @@ public static partial class M3Widgets
 
 	public static string BadgeCount(int count)
 	{
-		return count > 999 ? "999+" : count.ToString();
+		return count > 999 ? "999+" : count >= 0 ? BadgeCounts[count] : count.ToString(CultureInfo.InvariantCulture);
 	}
 
 	public static void Badge(string? text = null, Vector4? color = null)
 	{
-		var size = BadgeSize(text);
 		var min = ImGui.GetItemRectMin();
 		var max = ImGui.GetItemRectMax();
-		BadgeAt(new Vector2(max.X - (size.X * 0.5f), min.Y + (size.Y * 0.5f)), text, color);
+		var scale = M3.Scale;
+		if (string.IsNullOrEmpty(text))
+		{
+			var dot = new Vector2(6f, 6f) * scale;
+			BadgeAtCore(new Vector2(max.X - (dot.X * 0.5f), min.Y + (dot.Y * 0.5f)), text, color, dot, Vector2.Zero);
+			return;
+		}
+
+		using var font = ImRaii.PushFont(M3.LabelSmall);
+		var textSize = ImGui.CalcTextSize(text);
+		var height = MathF.Max(16f * scale, textSize.Y + (2f * scale));
+		var size = new Vector2(MathF.Max(height, textSize.X + (8f * scale)), height);
+		BadgeAtCore(new Vector2(max.X - (size.X * 0.5f), min.Y + (size.Y * 0.5f)), text, color, size, textSize);
 	}
 
 	public static void BadgeAt(Vector2 center, string? text = null, Vector4? color = null)
 	{
+		var scale = M3.Scale;
+		if (string.IsNullOrEmpty(text))
+		{
+			BadgeAtCore(center, text, color, new Vector2(6f, 6f) * scale, Vector2.Zero);
+			return;
+		}
+
+		using var font = ImRaii.PushFont(M3.LabelSmall);
+		var textSize = ImGui.CalcTextSize(text);
+		var height = MathF.Max(16f * scale, textSize.Y + (2f * scale));
+		var size = new Vector2(MathF.Max(height, textSize.X + (8f * scale)), height);
+		BadgeAtCore(center, text, color, size, textSize);
+	}
+
+	private static void BadgeAtCore(Vector2 center, string? text, Vector4? color, Vector2 size, Vector2 textSize)
+	{
 		var s = M3.Scheme;
 		var drawList = ImGui.GetWindowDrawList();
 		var fill = color ?? s.Error;
-		var size = BadgeSize(text);
 
 		if (string.IsNullOrEmpty(text))
 		{
@@ -384,10 +443,6 @@ public static partial class M3Widgets
 
 		var min = center - (size * 0.5f);
 		drawList.AddRectFilled(min, min + size, M3.U32(fill), size.Y * 0.5f);
-
-		using var font = ImRaii.PushFont(M3.LabelSmall);
-		var textSize = ImGui.CalcTextSize(text);
-
 		var onFill = color is null ? s.OnError : M3.ContentOn(fill);
 		drawList.AddText(center - (textSize * 0.5f), M3.TextU32(onFill), text);
 	}

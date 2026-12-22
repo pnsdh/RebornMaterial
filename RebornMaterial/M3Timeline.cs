@@ -35,7 +35,6 @@ public sealed class M3Timeline
 	private bool _fitted;
 	private DragMode _drag;
 	private double _anchorTime;
-	private float _anchorX;
 	private float _lastScrubX = float.NaN;
 
 	public M3Timeline()
@@ -116,6 +115,11 @@ public sealed class M3Timeline
 	public void Range(double start, double end, Vector4 color, string? label = null, string? tooltip = null, int id = -1, bool selected = false)
 	{
 		EnsureLane();
+		if (!double.IsFinite(start) || !double.IsFinite(end))
+		{
+			return;
+		}
+
 		if (end < start)
 		{
 			(start, end) = (end, start);
@@ -128,12 +132,22 @@ public sealed class M3Timeline
 		FontAwesomeIcon icon = FontAwesomeIcon.None)
 	{
 		EnsureLane();
+		if (!double.IsFinite(time))
+		{
+			return;
+		}
+
 		_items.Add(new Item(_lanes.Count - 1, time, time, true, color, null, tooltip, id, selected, shape, icon));
 	}
 
 	public void Band(double start, double end, Vector4 color, string? label = null)
 	{
 		EnsureBuilding();
+		if (!double.IsFinite(start) || !double.IsFinite(end))
+		{
+			return;
+		}
+
 		if (end < start)
 		{
 			(start, end) = (end, start);
@@ -155,8 +169,15 @@ public sealed class M3Timeline
 
 	public void ZoomAround(double anchor, double factor)
 	{
+		if (!double.IsFinite(anchor) || !double.IsFinite(factor) || factor <= 0)
+		{
+			return;
+		}
+
+		var extent = ExtentEnd - ExtentStart;
+		var minSpan = SafeMinSpan(extent);
 		var span = ViewEnd - ViewStart;
-		var target = Math.Clamp(span * factor, Math.Min(MinSpan, ExtentEnd - ExtentStart), ExtentEnd - ExtentStart);
+		var target = Math.Clamp(span * factor, minSpan, extent);
 		var fraction = span > 0 ? (anchor - ViewStart) / span : 0.5;
 		var start = anchor - (fraction * target);
 		SetView(start, start + target);
@@ -164,22 +185,25 @@ public sealed class M3Timeline
 
 	public static string FormatTime(double seconds, double precision)
 	{
-		var sign = seconds < 0 ? "-" : string.Empty;
-		var value = Math.Abs(seconds);
+		if (!double.IsFinite(seconds))
+		{
+			return "-";
+		}
+
 		var decimals = precision >= 1 ? 0 : precision >= 0.1 ? 1 : precision >= 0.01 ? 2 : 3;
 		var factor = Math.Pow(10, decimals);
-		value = Math.Round(value * factor) / factor;
+		var value = Math.Round(Math.Abs(seconds) * factor) / factor;
+		var sign = value > 0 && seconds < 0 ? "-" : string.Empty;
 		var hours = (int)(value / 3600);
 		var minutes = (int)((value - (hours * 3600)) / 60);
 		var rest = value - (hours * 3600) - (minutes * 60);
-		var secondsText = decimals switch
+		return decimals switch
 		{
-			0 => rest.ToString("00"),
-			1 => rest.ToString("00.0"),
-			2 => rest.ToString("00.00"),
-			_ => rest.ToString("00.000"),
+			0 => hours > 0 ? $"{sign}{hours}:{minutes:00}:{rest:00}" : $"{sign}{minutes}:{rest:00}",
+			1 => hours > 0 ? $"{sign}{hours}:{minutes:00}:{rest:00.0}" : $"{sign}{minutes}:{rest:00.0}",
+			2 => hours > 0 ? $"{sign}{hours}:{minutes:00}:{rest:00.00}" : $"{sign}{minutes}:{rest:00.00}",
+			_ => hours > 0 ? $"{sign}{hours}:{minutes:00}:{rest:00.000}" : $"{sign}{minutes}:{rest:00.000}",
 		};
-		return hours > 0 ? $"{sign}{hours}:{minutes:00}:{secondsText}" : $"{sign}{minutes}:{secondsText}";
 	}
 
 	public M3TimelineResult End()
@@ -260,15 +284,19 @@ public sealed class M3Timeline
 			{
 				rightClicked = id;
 			}
-			else
+			else if (ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsMouseClicked(ImGuiMouseButton.Middle))
 			{
 				_drag = DragMode.Pan;
 				_anchorTime = TimeAt(mouse.X, plotLeft, plotWidth);
-				_anchorX = mouse.X;
 			}
 		}
 
 		if (!active && _drag is DragMode.Scrub or DragMode.Pan)
+		{
+			_drag = DragMode.None;
+		}
+
+		if (!ShowOverview && _drag == DragMode.Overview)
 		{
 			_drag = DragMode.None;
 		}
@@ -342,7 +370,7 @@ public sealed class M3Timeline
 
 		ImGui.PopID();
 		ImGui.SetCursorScreenPos(_origin);
-		ImGui.Dummy(new Vector2(_width, totalHeight));
+		ImGui.Dummy(new Vector2(MathF.Max(_width, plotRight - _origin.X), totalHeight));
 
 		return new M3TimelineResult(seek, clicked, rightClicked, hoveredId, hoverTime, _drag == DragMode.Scrub);
 	}
@@ -364,10 +392,22 @@ public sealed class M3Timeline
 		}
 	}
 
+	private double SafeMinSpan(double extent)
+	{
+		return double.IsFinite(MinSpan) && MinSpan > 0 ? Math.Min(MinSpan, extent) : Math.Min(1e-6, extent);
+	}
+
 	private void SetView(double start, double end)
 	{
 		var extent = ExtentEnd - ExtentStart;
-		var span = Math.Clamp(end - start, Math.Min(MinSpan, extent), extent);
+		if (!double.IsFinite(start) || !double.IsFinite(end) || !double.IsFinite(extent) || extent <= 0)
+		{
+			ViewStart = ExtentStart;
+			ViewEnd = ExtentEnd;
+			return;
+		}
+
+		var span = Math.Clamp(end - start, SafeMinSpan(extent), extent);
 		start = Math.Clamp(start, ExtentStart, ExtentEnd - span);
 		ViewStart = start;
 		ViewEnd = start + span;
@@ -528,13 +568,22 @@ public sealed class M3Timeline
 	private int HitTest(Vector2 mouse, float plotLeft, float plotWidth, float scale)
 	{
 		var items = CollectionsMarshal.AsSpan(_items);
+		var margin = (ViewEnd - ViewStart) * 0.02;
+		var visStart = ViewStart - margin;
+		var visEnd = ViewEnd + margin;
 		var best = -1;
 		for (var pass = 0; pass < 2 && best < 0; pass++)
 		{
 			for (var i = items.Length - 1; i >= 0; i--)
 			{
 				ref readonly var item = ref items[i];
-				if (item.IsMarker != (pass == 0))
+				if (item.IsMarker != (pass == 0) || item.End < visStart || item.Start > visEnd)
+				{
+					continue;
+				}
+
+				var laneTop = _laneTops[item.Lane];
+				if (mouse.Y < laneTop || mouse.Y > laneTop + _laneHeights[item.Lane])
 				{
 					continue;
 				}
@@ -651,7 +700,7 @@ public sealed class M3Timeline
 			drawList.AddLine(new Vector2(x, lanesTop - (4f * scale)), new Vector2(x, MathF.Max(lanesBottom, lanesTop)), M3.U32(s.OutlineVariant, 0.35f), 1f * scale);
 			var text = Label(tick, step);
 			var size = ImGui.CalcTextSize(text);
-			var left = Math.Clamp(x - (size.X * 0.5f), plotLeft, plotRight - size.X);
+			var left = MathF.Max(plotLeft, MathF.Min(x - (size.X * 0.5f), plotRight - size.X));
 			drawList.AddText(new Vector2(left, top + (2f * scale)), M3.TextU32(s.OnSurfaceVariant), text);
 		}
 
@@ -753,17 +802,17 @@ public sealed class M3Timeline
 			return;
 		}
 
-		var text = M3Navigation.Truncate(item.Label, room);
-		var size = ImGui.CalcTextSize(text);
-		if (size.Y > max.Y - min.Y + (2f * scale))
+		if (ImGui.GetTextLineHeight() > max.Y - min.Y + (2f * scale))
 		{
 			using var font = ImRaii.PushFont(M3.LabelSmall);
-			text = M3Navigation.Truncate(item.Label, room);
-			size = ImGui.CalcTextSize(text);
-			drawList.AddText(new Vector2(min.X + (4f * scale), min.Y + ((max.Y - min.Y - size.Y) * 0.5f)), M3.TextU32(content), text);
+			var smallText = M3Navigation.Truncate(item.Label, room);
+			var smallSize = ImGui.CalcTextSize(smallText);
+			drawList.AddText(new Vector2(min.X + (4f * scale), min.Y + ((max.Y - min.Y - smallSize.Y) * 0.5f)), M3.TextU32(content), smallText);
 			return;
 		}
 
+		var text = M3Navigation.Truncate(item.Label, room);
+		var size = ImGui.CalcTextSize(text);
 		drawList.AddText(new Vector2(min.X + (4f * scale), min.Y + ((max.Y - min.Y - size.Y) * 0.5f)), M3.TextU32(content), text);
 	}
 
@@ -824,7 +873,7 @@ public sealed class M3Timeline
 		var text = Label(time, Math.Max(0.001, step / 10));
 		var size = ImGui.CalcTextSize(text);
 		var padding = new Vector2(6f, 1f) * scale;
-		var left = Math.Clamp(x - (size.X * 0.5f) - padding.X, _origin.X, _origin.X + _width - size.X - (padding.X * 2f));
+		var left = MathF.Max(_origin.X, MathF.Min(x - (size.X * 0.5f) - padding.X, _origin.X + _width - size.X - (padding.X * 2f)));
 		var min = new Vector2(left, top);
 		var max = min + size + (padding * 2f);
 		drawList.AddRectFilled(min, max, M3.U32(s.InverseSurface), M3.ShapeExtraSmall);
@@ -840,13 +889,22 @@ public sealed class M3Timeline
 		drawList.AddRectFilled(min, max, M3.U32(s.SurfaceContainerHighest), rounding);
 		foreach (var band in _bands)
 		{
-			var x0 = Ox(band.Start);
-			var x1 = MathF.Max(Ox(band.End), x0 + 1f);
-			drawList.AddRectFilled(new Vector2(x0, min.Y), new Vector2(x1, max.Y), M3.U32(band.Color, band.Color.W * 0.45f));
+			if (band.End < ExtentStart || band.Start > ExtentEnd)
+			{
+				continue;
+			}
+
+			var x0 = MathF.Max(min.X, Ox(band.Start));
+			var x1 = MathF.Min(max.X, MathF.Max(Ox(band.End), x0 + 1f));
+			if (x1 > x0)
+			{
+				drawList.AddRectFilled(new Vector2(x0, min.Y), new Vector2(x1, max.Y), M3.U32(band.Color, band.Color.W * 0.45f));
+			}
 		}
 
-		var v0 = Ox(ViewStart);
-		var v1 = MathF.Max(Ox(ViewEnd), v0 + (4f * scale));
+		var minHandle = 4f * scale;
+		var v0 = MathF.Max(min.X, MathF.Min(Ox(ViewStart), max.X - minHandle));
+		var v1 = MathF.Min(max.X, MathF.Max(Ox(ViewEnd), v0 + minHandle));
 		var focused = _drag == DragMode.Overview;
 		drawList.AddRectFilled(new Vector2(v0, min.Y), new Vector2(v1, max.Y), M3.U32(s.Primary, focused ? 0.55f : 0.35f), rounding);
 		drawList.AddRect(new Vector2(v0, min.Y), new Vector2(v1, max.Y), M3.U32(s.Primary, 0.9f), rounding, ImDrawFlags.None, 1f * scale);

@@ -1124,20 +1124,26 @@ public static partial class M3Gallery
 
 		Heading("Input chips", isNew: true);
 		flow = new M3Flow(M3.Space1, RowWidth);
+		var removeTagIndex = -1;
 		for (var i = 0; i < _tags.Count; i++)
 		{
 			flow.Next(M3Widgets.InputChipWidth(_tags[i], FontAwesomeIcon.Tag));
-			if (M3Widgets.InputChip($"##tag_{i}", _tags[i], out var removed, FontAwesomeIcon.Tag, "Click the body, or the cross to remove"))
+			if (M3Widgets.InputChip($"##tag_{_tags[i]}", _tags[i], out var removed, FontAwesomeIcon.Tag, "Click the body, or the cross to remove"))
 			{
 				M3Snackbar.Show($"Opened {_tags[i]}");
 			}
 
 			if (removed)
 			{
-				var tag = _tags[i];
-				_tags.RemoveAt(i--);
-				M3Snackbar.Show($"Removed {tag}", "Undo", () => _tags.Add(tag));
+				removeTagIndex = i;
 			}
+		}
+
+		if (removeTagIndex >= 0)
+		{
+			var tag = _tags[removeTagIndex];
+			_tags.RemoveAt(removeTagIndex);
+			M3Snackbar.Show($"Removed {tag}", "Undo", () => _tags.Add(tag));
 		}
 
 		flow.Next(M3Widgets.ButtonWidth(FontAwesomeIcon.Plus, "Add"));
@@ -1272,7 +1278,6 @@ public static partial class M3Gallery
 		_ = M3Widgets.Combo("##gallery_combo_enum", ref _enumChoice, width, itemTooltip: value => $"Picks {value}");
 		Caption("An enum combo. Labels come from the value names, or pass your own.");
 		ImGui.Dummy(new Vector2(0f, M3.Space1));
-		DrawInputAdditions(width);
 		_ = M3Widgets.Combo("##gallery_combo_rules", ref _ruleIndex, _comboItems.Length, i => _comboItems[i], width,
 			itemEnabled: i => i != 2, itemTooltip: i => i == 2 ? "Items can be disabled, and say why" : null);
 		ImGui.Dummy(new Vector2(0f, M3.Space1));
@@ -1281,6 +1286,7 @@ public static partial class M3Gallery
 		_ = M3Widgets.RowCombo("Row enum combo###gallery_row_enum", ref _rowEnum, "Sized to its longest label.");
 		_ = M3Widgets.RowCombo("Row combo from a count###gallery_row_count", ref _rowCountIndex, _comboItems.Length, i => _comboItems[i],
 			"Labels each item on demand instead of taking a list.");
+		DrawInputAdditions(width);
 
 		Heading("Segmented rows", isNew: true);
 		_ = M3Widgets.RowSegmented("Report window###gallery_row_segmented", ref _rowSegment, _textSegments, "A few choices that should all stay in view.");
@@ -2019,13 +2025,13 @@ public static partial class M3Gallery
 		}
 
 		_timeline.Lane("Deaths", FontAwesomeIcon.SkullCrossbones, s.Error);
-		_timeline.Marker(29.4, s.Error, M3TimelineMarker.Icon, "Player died to Stack", 100, icon: FontAwesomeIcon.SkullCrossbones);
-		_timeline.Marker(64.1, s.Error, M3TimelineMarker.Icon, "Player died to Knockback", 101, icon: FontAwesomeIcon.SkullCrossbones);
+		_timeline.Marker(29.4, s.Error, M3TimelineMarker.Icon, "Player died to Stack", 100, selected: _timelineSelected == 100, icon: FontAwesomeIcon.SkullCrossbones);
+		_timeline.Marker(64.1, s.Error, M3TimelineMarker.Icon, "Player died to Knockback", 101, selected: _timelineSelected == 101, icon: FontAwesomeIcon.SkullCrossbones);
 
 		_timeline.Lane("Warnings", FontAwesomeIcon.ExclamationTriangle, s.Warning);
-		_timeline.Marker(17.8, s.Warning, M3TimelineMarker.Triangle, "Unpredicted hit: Line AOE", 200);
-		_timeline.Marker(45.2, s.Warning, M3TimelineMarker.Diamond, "Component error", 201);
-		_timeline.Marker(70, s.Info, M3TimelineMarker.Tick, "User marker", 202);
+		_timeline.Marker(17.8, s.Warning, M3TimelineMarker.Triangle, "Unpredicted hit: Line AOE", 200, selected: _timelineSelected == 200);
+		_timeline.Marker(45.2, s.Warning, M3TimelineMarker.Diamond, "Component error", 201, selected: _timelineSelected == 201);
+		_timeline.Marker(70, s.Info, M3TimelineMarker.Tick, "User marker", 202, selected: _timelineSelected == 202);
 
 		var result = _timeline.End();
 		if (result.Seek is { } seek)
@@ -2036,7 +2042,7 @@ public static partial class M3Gallery
 		if (result.Clicked is { } clicked)
 		{
 			_timelineSelected = clicked;
-			if (clicked < _timelineCasts.Length)
+			if (clicked >= 0 && clicked < _timelineCasts.Length)
 			{
 				_timelineNow = _timelineCasts[clicked].Start;
 			}
@@ -2061,7 +2067,7 @@ public static partial class M3Gallery
 
 	private static void Caption(string text)
 	{
-		using var color = ImRaii.PushColor(ImGuiCol.Text, M3.Alpha(M3.Scheme.OnSurfaceVariant, 0.9f));
+		using var color = ImRaii.PushColor(ImGuiCol.Text, M3.TextColor(M3.Scheme.OnSurfaceVariant, 0.9f));
 		ImGui.TextUnformatted(text);
 	}
 

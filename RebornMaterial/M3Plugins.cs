@@ -12,17 +12,24 @@ public static class M3Plugins
 	private const long SnapshotLifetimeMilliseconds = 1000;
 	private static Dictionary<string, Version?>? _loaded;
 	private static long _loadedAt;
+	private static int _generation;
 
 	public static bool IsLoaded(in M3PluginRequirement plugin)
 	{
-		return Loaded().TryGetValue(plugin.InternalName, out var version) && (plugin.MinVersion == null || version >= plugin.MinVersion);
+		return IsLoaded(Loaded(), plugin);
+	}
+
+	private static bool IsLoaded(Dictionary<string, Version?> loaded, in M3PluginRequirement plugin)
+	{
+		return loaded.TryGetValue(plugin.InternalName, out var version) && (plugin.MinVersion == null || version >= plugin.MinVersion);
 	}
 
 	public static bool AllLoaded(IReadOnlyList<M3PluginRequirement> plugins)
 	{
+		var loaded = Loaded();
 		for (var i = 0; i < plugins.Count; i++)
 		{
-			if (!IsLoaded(plugins[i]))
+			if (!IsLoaded(loaded, plugins[i]))
 			{
 				return false;
 			}
@@ -33,9 +40,10 @@ public static class M3Plugins
 
 	public static bool AnyLoaded(IReadOnlyList<M3PluginRequirement> plugins)
 	{
+		var loaded = Loaded();
 		for (var i = 0; i < plugins.Count; i++)
 		{
-			if (IsLoaded(plugins[i]))
+			if (IsLoaded(loaded, plugins[i]))
 			{
 				return true;
 			}
@@ -46,18 +54,42 @@ public static class M3Plugins
 
 	public static string Describe(IReadOnlyList<M3PluginRequirement> plugins, bool any = false)
 	{
-		var ready = any ? AnyLoaded(plugins) : AllLoaded(plugins);
-		var text = new StringBuilder(any
-			? ready ? M3Fork.T("Needs one of these plugins, and one is ready:") : M3Fork.T("Needs one of these plugins installed and enabled:")
-			: ready ? M3Fork.T("Everything this needs is installed and enabled:") : M3Fork.T("Needs these plugins installed and enabled:"));
-
 		var loaded = Loaded();
+		var ready = false;
+		if (any)
+		{
+			for (var i = 0; i < plugins.Count; i++)
+			{
+				if (IsLoaded(loaded, plugins[i]))
+				{
+					ready = true;
+					break;
+				}
+			}
+		}
+		else
+		{
+			ready = true;
+			for (var i = 0; i < plugins.Count; i++)
+			{
+				if (!IsLoaded(loaded, plugins[i]))
+				{
+					ready = false;
+					break;
+				}
+			}
+		}
+
+		var text = new StringBuilder(any
+			? ready ? M3Localization.T("Needs one of these plugins, and one is ready:") : M3Localization.T("Needs one of these plugins installed and enabled:")
+			: ready ? M3Localization.T("Everything this needs is installed and enabled:") : M3Localization.T("Needs these plugins installed and enabled:"));
+
 		for (var i = 0; i < plugins.Count; i++)
 		{
 			var plugin = plugins[i];
-			var state = !loaded.TryGetValue(plugin.InternalName, out var version) ? M3Fork.T("not installed or disabled")
-				: plugin.MinVersion != null && version < plugin.MinVersion ? M3Fork.T("outdated")
-				: M3Fork.T("ready");
+			var state = !loaded.TryGetValue(plugin.InternalName, out var version) ? M3Localization.T("not installed or disabled")
+				: plugin.MinVersion != null && version < plugin.MinVersion ? M3Localization.T("outdated")
+				: M3Localization.T("ready");
 
 			text.Append("\n• ").Append(plugin.Name);
 			if (plugin.MinVersion != null)
@@ -73,6 +105,7 @@ public static class M3Plugins
 
 	internal static void Invalidate()
 	{
+		Interlocked.Increment(ref _generation);
 		Volatile.Write(ref _loaded, null);
 	}
 
@@ -85,6 +118,7 @@ public static class M3Plugins
 			return loaded;
 		}
 
+		var generation = Volatile.Read(ref _generation);
 		loaded = new Dictionary<string, Version?>(StringComparer.Ordinal);
 		foreach (var installed in M3.PluginInterface.InstalledPlugins)
 		{
@@ -100,8 +134,12 @@ public static class M3Plugins
 			}
 		}
 
-		Volatile.Write(ref _loadedAt, now);
-		Volatile.Write(ref _loaded, loaded);
+		if (Volatile.Read(ref _generation) == generation)
+		{
+			Volatile.Write(ref _loadedAt, now);
+			Volatile.Write(ref _loaded, loaded);
+		}
+
 		return loaded;
 	}
 }

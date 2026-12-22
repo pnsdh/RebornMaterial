@@ -11,6 +11,12 @@ public static class M3Chart
 	private static readonly string[] _tickLabels = new string[MaxTicks];
 	private static readonly M3FrameCache<int> _focusIndex = new(32);
 
+	internal static void Reset()
+	{
+		_focusIndex.Clear();
+		Array.Clear(_tickLabels);
+	}
+
 	public static readonly Vector4[] Palette =
 	[
 		M3ColorMath.FromRgb(0x3987E5),
@@ -34,20 +40,21 @@ public static class M3Chart
 		CheckSeries(series);
 		format ??= FormatValue;
 
-		var top = 0f;
+		var top = 0d;
 		for (var c = 0; c < categories.Count; c++)
 		{
-			var sum = 0f;
+			var sum = 0d;
 			for (var i = 0; i < series.Count; i++)
 			{
 				var value = ValueAt(series[i], c);
-				sum = stacked ? sum + value : MathF.Max(sum, value);
+				sum = stacked ? sum + value : Math.Max(sum, value);
 			}
 
-			top = MathF.Max(top, sum);
+			top = Math.Max(top, sum);
 		}
 
-		var layout = BeginChart(id, categories, series, size, 0f, top, format, yTitle, xTitle, false);
+		var topFloat = double.IsFinite(top) && top <= float.MaxValue ? (float)top : float.MaxValue;
+		var layout = BeginChart(id, categories, series, size, 0f, topFloat, format, yTitle, xTitle, false);
 		if (layout.Plot.Width <= 0f || categories.Count == 0)
 		{
 			EndChart(layout);
@@ -69,6 +76,11 @@ public static class M3Chart
 			{
 				drawList.AddRectFilled(new Vector2(center - (slot * 0.5f), layout.Plot.Top), new Vector2(center + (slot * 0.5f), layout.Plot.Bottom),
 					M3.U32(s.OnSurface, M3.StateHover), M3.ShapeExtraSmall);
+			}
+
+			if (series.Count == 0)
+			{
+				continue;
 			}
 
 			if (stacked)
@@ -247,7 +259,7 @@ public static class M3Chart
 				var values = series[i].Values;
 				ImGui.TableNextColumn();
 				var value = c < values.Count ? values[c] : float.NaN;
-				var text = float.IsNaN(value) ? "-" : format(value);
+				var text = !float.IsFinite(value) ? "-" : format(value);
 				ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(text).X));
 				ImGui.TextUnformatted(text);
 			}
@@ -360,58 +372,77 @@ public static class M3Chart
 		}
 
 		Span<float> tickValues = stackalloc float[MaxTicks];
+		Span<Vector2> tickSizes = stackalloc Vector2[MaxTicks];
 		var tickCount = 0;
 		var labelWidth = 0f;
-		for (var tick = bottom; tick <= top + (step * 0.5f) && tickCount < MaxTicks; tick += step)
+		var stepD = (double)step;
+		var bottomD = (double)bottom;
+		var topD = (double)top;
+		if (double.IsFinite(stepD) && stepD > 0d && double.IsFinite(bottomD) && double.IsFinite(topD))
 		{
-			var text = format(tick);
-			_tickLabels[tickCount] = text;
-			tickValues[tickCount++] = tick;
-			labelWidth = MathF.Max(labelWidth, ImGui.CalcTextSize(text).X);
+			for (var tick = bottomD; tick <= topD + (stepD * 0.5d) && tickCount < MaxTicks; tick += stepD)
+			{
+				var tickF = (float)tick;
+				var text = format(tickF);
+				var textSize = ImGui.CalcTextSize(text);
+				_tickLabels[tickCount] = text;
+				tickSizes[tickCount] = textSize;
+				tickValues[tickCount++] = tickF;
+				labelWidth = MathF.Max(labelWidth, textSize.X);
+				if (tick + stepD <= tick)
+				{
+					break;
+				}
+			}
 		}
 
 		var plot = new PlotRect(min.X + labelWidth + (8f * scale), plotTop, min.X + width - (4f * scale), plotBottom);
-
-		for (var n = 0; n < tickCount; n++)
+		var hovered = false;
+		var focused = false;
+		uint key = 0;
+		if (plot.Width > 0f)
 		{
-			var tick = tickValues[n];
-			var tickY = plot.Bottom - ((tick - bottom) / (top - bottom) * plot.Height);
-			var isZero = MathF.Abs(tick) < step * 0.001f;
-			drawList.AddLine(new Vector2(plot.Left, tickY), new Vector2(plot.Right, tickY),
-				M3.U32(isZero ? s.Outline : s.OutlineVariant, isZero ? 0.8f : 0.5f), 1f * scale);
-			var text = _tickLabels[n];
-			var textSize = ImGui.CalcTextSize(text);
-			drawList.AddText(new Vector2(plot.Left - (8f * scale) - textSize.X, tickY - (textSize.Y * 0.5f)), M3.TextU32(s.OnSurfaceVariant), text);
-		}
-
-		XLabels(drawList, labels, plot, lines, s, scale);
-
-		if (!string.IsNullOrEmpty(xTitle))
-		{
-			var titleSize = ImGui.CalcTextSize(xTitle);
-			drawList.AddText(new Vector2(plot.Left + ((plot.Width - titleSize.X) * 0.5f), plot.Bottom + lineHeight + (10f * scale)),
-				M3.TextU32(s.OnSurfaceVariant), xTitle);
-		}
-
-		ImGui.SetCursorScreenPos(new Vector2(plot.Left, plot.Top));
-		_ = ImGui.InvisibleButton(id, new Vector2(MathF.Max(1f, plot.Width), MathF.Max(1f, plot.Height)));
-		var hovered = ImGui.IsItemHovered();
-		var key = ImGuiP.GetItemID();
-		var focused = ImGui.IsItemFocused() && ImGui.GetIO().NavVisible;
-		if (focused)
-		{
-			_ = _focusIndex.TryGet(key, out var index);
-			if (ImGui.IsKeyPressed(ImGuiKey.LeftArrow) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadLeft))
+			for (var n = 0; n < tickCount; n++)
 			{
-				index--;
-			}
-			else if (ImGui.IsKeyPressed(ImGuiKey.RightArrow) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadRight))
-			{
-				index++;
+				var tick = tickValues[n];
+				var tickY = plot.Bottom - ((tick - bottom) / (top - bottom) * plot.Height);
+				var isZero = MathF.Abs(tick) < step * 0.001f;
+				drawList.AddLine(new Vector2(plot.Left, tickY), new Vector2(plot.Right, tickY),
+					M3.U32(isZero ? s.Outline : s.OutlineVariant, isZero ? 0.8f : 0.5f), 1f * scale);
+				var text = _tickLabels[n];
+				var textSize = tickSizes[n];
+				drawList.AddText(new Vector2(plot.Left - (8f * scale) - textSize.X, tickY - (textSize.Y * 0.5f)), M3.TextU32(s.OnSurfaceVariant), text);
 			}
 
-			_focusIndex.Set(key, Math.Clamp(index, 0, Math.Max(0, labels.Count - 1)));
-			M3Draw.FocusRing(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), M3.ShapeSmall);
+			XLabels(drawList, labels, plot, lines, s, scale);
+
+			if (!string.IsNullOrEmpty(xTitle))
+			{
+				var titleSize = ImGui.CalcTextSize(xTitle);
+				drawList.AddText(new Vector2(plot.Left + ((plot.Width - titleSize.X) * 0.5f), plot.Bottom + lineHeight + (10f * scale)),
+					M3.TextU32(s.OnSurfaceVariant), xTitle);
+			}
+
+			ImGui.SetCursorScreenPos(new Vector2(plot.Left, plot.Top));
+			_ = ImGui.InvisibleButton(id, new Vector2(MathF.Max(1f, plot.Width), MathF.Max(1f, plot.Height)));
+			hovered = ImGui.IsItemHovered();
+			key = ImGuiP.GetItemID();
+			focused = ImGui.IsItemFocused() && ImGui.GetIO().NavVisible;
+			if (focused)
+			{
+				_ = _focusIndex.TryGet(key, out var index);
+				if (ImGui.IsKeyPressed(ImGuiKey.LeftArrow) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadLeft))
+				{
+					index--;
+				}
+				else if (ImGui.IsKeyPressed(ImGuiKey.RightArrow) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadRight))
+				{
+					index++;
+				}
+
+				_focusIndex.Set(key, Math.Clamp(index, 0, Math.Max(0, labels.Count - 1)));
+				M3Draw.FocusRing(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), M3.ShapeSmall);
+			}
 		}
 
 		return new ChartLayout(min, new Vector2(width, MathF.Max(height, plotBottom + bottomRoom - min.Y)), plot, bottom, top, hovered, focused, key);
@@ -439,7 +470,7 @@ public static class M3Chart
 
 		var spacing = lines && count > 1 ? plot.Width / (count - 1) : plot.Width / count;
 		var every = Math.Max(1, (int)MathF.Ceiling((widest + (12f * scale)) / MathF.Max(1f, spacing)));
-		var previousRight = float.NegativeInfinity;
+		var labelsEnd = float.NegativeInfinity;
 
 		for (var i = 0; i < count; i += every)
 		{
@@ -448,16 +479,12 @@ public static class M3Chart
 				: plot.Left + (spacing * (i + 0.5f));
 			var size = ImGui.CalcTextSize(labels[i]);
 			var left = MathF.Max(plot.Left, MathF.Min(x - (size.X * 0.5f), plot.Right - size.X));
-
-			// Fork: a label pushed in at the plot's edge can run into the one before it; skip it then. Labels
-			// 'every' apart are already at least 12px clear of each other, so this only catches the pushed ones.
-			if (left < previousRight + (6f * scale))
+			if (!M3Fork.FitsAfter(ref labelsEnd, left, size.X, 6f * scale)) // Fork: a label pushed in at the edge can run into the last one
 			{
 				continue;
 			}
 
 			drawList.AddText(new Vector2(left, plot.Bottom + (4f * scale)), M3.TextU32(s.OnSurfaceVariant), labels[i]);
-			previousRight = left + size.X;
 		}
 	}
 
@@ -499,7 +526,6 @@ public static class M3Chart
 
 	private static void Readout(string heading, IReadOnlyList<M3ChartSeries> series, int index, Func<float, string> format, bool lines)
 	{
-		_ = M3.Scheme;
 		var scale = M3.Scale;
 		using var tooltip = ImRaii.Tooltip();
 		M3Text.Draw(heading, M3TextStyle.Label);

@@ -65,7 +65,7 @@ public static class M3Table
 	public static void CheckHeaderRightClick(float tableMinX, float tableMaxX, float headerMinY, float headerMaxY, string popupId = ColumnVisibilityPopupId)
 	{
 		if (ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)
-		 && ImGui.IsMouseHoveringRect(new Vector2(tableMinX, headerMinY), new Vector2(tableMaxX, headerMaxY), clip: false)
+		 && ImGui.IsMouseHoveringRect(new Vector2(tableMinX, headerMinY), new Vector2(tableMaxX, headerMaxY), clip: true)
 		 && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
 		{
 			ImGui.OpenPopup(popupId);
@@ -75,6 +75,11 @@ public static class M3Table
 	public static void DrawColumnVisibilityPopup(string tableKey, ReadOnlySpan<(string Key, string Label)> columns,
 		M3TableColumnVisibility visibility, string popupId = ColumnVisibilityPopupId)
 	{
+		if (!ImGui.IsPopupOpen(popupId))
+		{
+			return;
+		}
+
 		DrawColumnVisibilityPopup(columns,
 			key => visibility.IsVisible(tableKey, key),
 			(key, visible) => visibility.SetVisible(tableKey, key, visible),
@@ -96,7 +101,8 @@ public static class M3Table
 		foreach (var (key, label) in columns)
 		{
 			var visible = isVisible(key);
-			if (M3Widgets.LabeledCheckbox($"{label}##col_{key}", ref visible))
+			using var colId = ImRaii.PushId(key);
+			if (M3Widgets.LabeledCheckbox(label, ref visible))
 			{
 				setVisible(key, visible);
 			}
@@ -123,7 +129,7 @@ public static class M3Table
 	public static void Progress(float fraction, string? text = null, Vector4? tone = null, float height = 0f)
 	{
 		var s = M3.Scheme;
-		height = height > 0f ? height : ImGui.GetTextLineHeight();
+		height = float.IsFinite(height) && height > 0f ? height : ImGui.GetTextLineHeight();
 		ImGui.Dummy(new Vector2(MathF.Max(1f, ImGui.GetContentRegionAvail().X), height));
 		var min = ImGui.GetItemRectMin();
 		var max = ImGui.GetItemRectMax();

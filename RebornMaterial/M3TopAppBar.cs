@@ -18,21 +18,27 @@ public static class M3TopAppBar
 		var padding = 4f * M3.PaddingScale;
 		var lineGap = 2f * M3.PaddingScale;
 
+		var titleFont = M3.HeadlineSmall;
 		string clippedTitle;
 		Vector2 titleSize;
-		using (ImRaii.PushFont(M3.HeadlineSmall))
+		float titleFontSize;
+		using (ImRaii.PushFont(titleFont))
 		{
 			clippedTitle = M3Navigation.Truncate(title, textWidth);
 			titleSize = ImGui.CalcTextSize(clippedTitle);
+			titleFontSize = ImGui.GetFontSize();
 		}
 
+		var subtitleFont = M3.SupportingFont;
 		var clippedSubtitle = string.Empty;
 		var subtitleSize = Vector2.Zero;
+		var subtitleFontSize = 0f;
 		if (!string.IsNullOrEmpty(subtitle))
 		{
-			using var font = ImRaii.PushFont(M3.LabelSmall);
+			using var font = ImRaii.PushFont(subtitleFont);
 			clippedSubtitle = M3Navigation.Truncate(subtitle, textWidth);
 			subtitleSize = ImGui.CalcTextSize(clippedSubtitle);
+			subtitleFontSize = ImGui.GetFontSize();
 		}
 
 		var contentHeight = titleSize.Y + (subtitleSize.Y > 0f ? lineGap + subtitleSize.Y : 0f);
@@ -45,10 +51,7 @@ public static class M3TopAppBar
 		var drawList = ImGui.GetWindowDrawList();
 		var textTop = min.Y + ((height - contentHeight) * 0.5f);
 
-		using (ImRaii.PushFont(M3.HeadlineSmall))
-		{
-			drawList.AddText(new Vector2(min.X, textTop), M3.TextU32(s.OnSurface, 0.98f), clippedTitle);
-		}
+		drawList.AddText(titleFont, titleFontSize, new Vector2(min.X, textTop), M3.TextU32(s.OnSurface, 0.98f), clippedTitle);
 
 		if (clippedTitle != title && M3Draw.MouseOver(new Vector2(min.X, textTop), new Vector2(min.X + textWidth, textTop + titleSize.Y)))
 		{
@@ -58,10 +61,7 @@ public static class M3TopAppBar
 		if (subtitleSize.Y > 0f)
 		{
 			var subtitleY = textTop + titleSize.Y + lineGap;
-			using (ImRaii.PushFont(M3.LabelSmall))
-			{
-				drawList.AddText(new Vector2(min.X, subtitleY), M3.TextU32(s.OnSurfaceVariant), clippedSubtitle);
-			}
+			drawList.AddText(subtitleFont, subtitleFontSize, new Vector2(min.X, subtitleY), M3.TextU32(s.OnSurfaceVariant), clippedSubtitle);
 
 			if (clippedSubtitle != subtitle && M3Draw.MouseOver(new Vector2(min.X, subtitleY), new Vector2(min.X + textWidth, subtitleY + subtitleSize.Y)))
 			{

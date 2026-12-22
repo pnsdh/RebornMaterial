@@ -128,38 +128,44 @@ public static partial class M3Widgets
 
 		var clipPad = 4f * scale;
 		ImGui.PushClipRect(new Vector2(x, y - clipPad), new Vector2(x + leading, y + buttonSize + clipPad), true);
-		var actionsAlpha = Math.Clamp(1f - (minimized * 2f), 0f, 1f);
-		if (actionsAlpha > 0f)
+		try
 		{
-			using var alpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * actionsAlpha);
-			var actionX = x;
-			for (var i = 0; i < actions.Length; i++)
+			var actionsAlpha = Math.Clamp(1f - (minimized * 2f), 0f, 1f);
+			if (actionsAlpha > 0f)
 			{
-				var action = actions[i];
-				ImGui.SetCursorScreenPos(new Vector2(actionX, y));
-				if (IconButton(action.Id, action.Icon, action.Tooltip))
+				using var alpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * actionsAlpha);
+				var actionX = x;
+				for (var i = 0; i < actions.Length; i++)
 				{
-					result = i;
+					var action = actions[i];
+					ImGui.SetCursorScreenPos(new Vector2(actionX, y));
+					if (IconButton(action.Id, action.Icon, action.Tooltip))
+					{
+						result = i;
+					}
+
+					actionX += buttonSize + gap;
 				}
 
-				actionX += buttonSize + gap;
+				for (var i = 0; i < titleButtons.Length; i++)
+				{
+					ImGui.SetCursorScreenPos(new Vector2(actionX, y));
+					DrawTitleBarButton(i, titleButtons[i], buttonSize, scale, !showClickthrough);
+					actionX += buttonSize + gap;
+				}
 			}
 
-			for (var i = 0; i < titleButtons.Length; i++)
+			if (brand is { } shown && minimized > 0.5f)
 			{
-				ImGui.SetCursorScreenPos(new Vector2(actionX, y));
-				DrawTitleBarButton(i, titleButtons[i], buttonSize, scale);
-				actionX += buttonSize + gap;
+				using var alpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * ((minimized * 2f) - 1f));
+				DrawWindowBrand(drawList, shown, new Vector2(x, y), buttonSize);
 			}
 		}
-
-		if (brand is { } shown && minimized > 0.5f)
+		finally
 		{
-			using var alpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * ((minimized * 2f) - 1f));
-			DrawWindowBrand(drawList, shown, new Vector2(x, y), buttonSize);
+			ImGui.PopClipRect();
 		}
 
-		ImGui.PopClipRect();
 		x += leading;
 
 		var dividerRoom = controls > 0 ? DividerRoom(leading) : 0f;
@@ -175,25 +181,31 @@ public static partial class M3Widgets
 		if (foldedWidth > 0f)
 		{
 			ImGui.PushClipRect(new Vector2(x, y - clipPad), new Vector2(x + foldedWidth, y + buttonSize + clipPad), true);
-			var foldedAlpha = Math.Clamp((minimized * 2f) - 1f, 0f, 1f);
-			if (foldedAlpha > 0f)
+			try
 			{
-				using var alpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * foldedAlpha);
-				var foldedX = x;
-				for (var i = 0; i < foldedActions.Length; i++)
+				var foldedAlpha = Math.Clamp((minimized * 2f) - 1f, 0f, 1f);
+				if (foldedAlpha > 0f)
 				{
-					var action = foldedActions[i];
-					ImGui.SetCursorScreenPos(new Vector2(foldedX, y));
-					if (IconButton(action.Id, action.Icon, action.Tooltip) && !showClickthrough)
+					using var alpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * foldedAlpha);
+					var foldedX = x;
+					for (var i = 0; i < foldedActions.Length; i++)
 					{
-						foldedPressed = i;
-					}
+						var action = foldedActions[i];
+						ImGui.SetCursorScreenPos(new Vector2(foldedX, y));
+						if (IconButton(action.Id, action.Icon, action.Tooltip) && !showClickthrough)
+						{
+							foldedPressed = i;
+						}
 
-					foldedX += buttonSize + gap;
+						foldedX += buttonSize + gap;
+					}
 				}
 			}
+			finally
+			{
+				ImGui.PopClipRect();
+			}
 
-			ImGui.PopClipRect();
 			x += foldedWidth;
 		}
 
@@ -256,12 +268,12 @@ public static partial class M3Widgets
 		return showClickthrough ? -1 : result;
 	}
 
-	internal static void DrawTitleBarButton(int index, TitleBarButton button, float buttonSize, float scale)
+	internal static void DrawTitleBarButton(int index, TitleBarButton button, float buttonSize, float scale, bool allowClick = true)
 	{
 		var s = M3.Scheme;
 		var size = new Vector2(buttonSize, buttonSize);
-		ImGui.PushID(index);
-		ImGui.InvisibleButton("##tb", size);
+		using var idScope = ImRaii.PushId(index);
+		var pressed = ImGui.InvisibleButton("##tb", size);
 		var hovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
 		var held = ImGui.IsItemActive();
 		var min = ImGui.GetItemRectMin();
@@ -281,12 +293,16 @@ public static partial class M3Widgets
 		if (hovered)
 		{
 			ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+		}
+
+		if (hovered || M3Tooltip.ItemFocused())
+		{
 			button.ShowTooltip?.Invoke();
 		}
 
-		if (button.Click != null)
+		if (allowClick && button.Click != null)
 		{
-			if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
+			if (ImGui.IsItemClicked(ImGuiMouseButton.Left) || (pressed && !ImGui.IsMouseReleased(ImGuiMouseButton.Left)))
 			{
 				button.Click(ImGuiMouseButton.Left);
 			}
@@ -299,8 +315,6 @@ public static partial class M3Widgets
 				button.Click(ImGuiMouseButton.Middle);
 			}
 		}
-
-		ImGui.PopID();
 	}
 
 	private static Vector2 WindowActionsSize(float leading, int controls, float folded = 0f)
@@ -349,9 +363,10 @@ public static partial class M3Widgets
 		var logoMin = new Vector2(origin.X + (6f * scale), origin.Y + ((height - logoSize) * 0.5f));
 		var logoMax = logoMin + new Vector2(logoSize, logoSize);
 
-		if (!M3ActionIcon.Image(drawList, brand.Logo, logoMin, logoMax, M3.ShapeExtraSmall))
+		var logoRounding = M3Brand.LogoRounding(logoSize);
+		if (!M3ActionIcon.Image(drawList, brand.Logo, logoMin, logoMax, logoRounding))
 		{
-			drawList.AddRectFilled(logoMin, logoMax, M3.U32(s.PrimaryContainer), M3.ShapeExtraSmall);
+			drawList.AddRectFilled(logoMin, logoMax, M3.U32(s.PrimaryContainer), logoRounding);
 			M3Draw.IconCentered(drawList, brand.FallbackIcon, logoMin, logoMax, s.OnPrimaryContainer);
 		}
 
@@ -388,6 +403,10 @@ public static partial class M3Widgets
 		if (hovered)
 		{
 			ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+		}
+
+		if (hovered || M3Tooltip.ItemFocused())
+		{
 			M3Tooltip.Show(tooltip);
 		}
 

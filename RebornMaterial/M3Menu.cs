@@ -47,14 +47,26 @@ public static class M3Menu
 		var parentMin = ImGui.GetWindowPos();
 		var parentMax = parentMin + ImGui.GetWindowSize();
 
-		using var idScope = ImRaii.PushId(id);
+		ImGui.PushID(id);
 		var key = ImGui.GetID("##sub");
 		var open = ImGui.IsPopupOpen("##sub");
 
-		var pressed = M3Widgets.MenuItemCore("##item", label, false, icon, enabled, null, null, texture, false, true, open);
-		var rowHovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
-		var rowMin = ImGui.GetItemRectMin();
-		var rowMax = ImGui.GetItemRectMax();
+		bool pressed;
+		bool rowHovered;
+		Vector2 rowMin;
+		Vector2 rowMax;
+		try
+		{
+			pressed = M3Widgets.MenuItemCore("##item", label, false, icon, enabled, null, null, texture, false, true, open);
+			rowHovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+			rowMin = ImGui.GetItemRectMin();
+			rowMax = ImGui.GetItemRectMax();
+		}
+		catch
+		{
+			ImGui.PopID();
+			throw;
+		}
 
 		if (enabled && !open && (pressed || rowHovered))
 		{
@@ -76,16 +88,17 @@ public static class M3Menu
 		var x = parentMax.X + (2f * scale);
 		if (x + size.X > viewMax.X)
 		{
-			x = parentMin.X - size.X - (2f * scale);
+			x = MathF.Max(viewMin.X, parentMin.X - size.X - (2f * scale));
 		}
 
 		var y = Math.Clamp(rowMin.Y - (6f * scale), viewMin.Y, MathF.Max(viewMin.Y, viewMax.Y - size.Y));
 
 		ImGui.SetNextWindowPos(new Vector2(x, y));
 		PushStyle();
-		var scope = Finish(ImGui.BeginPopup("##sub"));
+		var scope = Finish(ImGui.BeginPopup("##sub"), popId: true);
 		if (!scope.IsOpen)
 		{
+			ImGui.PopID();
 			if (_keyboardSub == key)
 			{
 				_keyboardSub = 0;
@@ -168,7 +181,7 @@ public static class M3Menu
 		ImGui.PopStyleVar(StyleVars);
 	}
 
-	private static Scope Finish(bool open)
+	private static Scope Finish(bool open, bool popId = false)
 	{
 		if (!open)
 		{
@@ -178,7 +191,7 @@ public static class M3Menu
 
 		M3.CaptureEscape();
 		_depth++;
-		return new Scope(true);
+		return new Scope(true, popId);
 	}
 
 	internal static void Reset()
@@ -189,17 +202,20 @@ public static class M3Menu
 		_closeAll = false;
 	}
 
-	public readonly struct Scope(bool open) : IDisposable
+	public struct Scope(bool open, bool popId = false) : IDisposable
 	{
-		public bool IsOpen => open;
+		private bool _disposed;
+
+		public readonly bool IsOpen => open;
 
 		public void Dispose()
 		{
-			if (!open)
+			if (_disposed || !open)
 			{
 				return;
 			}
 
+			_disposed = true;
 			if (_closeAll)
 			{
 				ImGui.CloseCurrentPopup();
@@ -207,6 +223,10 @@ public static class M3Menu
 
 			ImGui.EndPopup();
 			PopStyle();
+			if (popId)
+			{
+				ImGui.PopID();
+			}
 
 			_depth--;
 			if (_depth <= 0)

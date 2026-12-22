@@ -66,26 +66,24 @@ public static partial class M3Widgets
 
 	private static (string Label, string Id) SplitLabel(string label)
 	{
-		var explicitId = label.IndexOf("###", StringComparison.Ordinal);
-		if (explicitId >= 0)
+		var hidden = label.IndexOf("##", StringComparison.Ordinal);
+		if (hidden < 0)
 		{
-			var trailing = label[(explicitId + 3)..];
-			return (label[..explicitId], string.IsNullOrEmpty(trailing) ? label : trailing);
+			return (label, label);
 		}
 
-		var hidden = label.IndexOf("##", StringComparison.Ordinal);
-		return hidden < 0 ? (label, label) : (label[..hidden], label);
+		var visible = label[..hidden];
+		if (hidden + 2 < label.Length && label[hidden + 2] == '#')
+		{
+			var trailing = label[(hidden + 3)..];
+			return (visible, string.IsNullOrEmpty(trailing) ? visible : trailing);
+		}
+
+		return (visible, label);
 	}
 
 	private static ReadOnlySpan<char> SplitLabelSpan(string label, out ReadOnlySpan<char> id)
 	{
-		var explicitId = label.IndexOf("###", StringComparison.Ordinal);
-		if (explicitId >= 0)
-		{
-			id = explicitId + 3 < label.Length ? label.AsSpan(explicitId + 3) : label;
-			return label.AsSpan(0, explicitId);
-		}
-
 		id = label;
 		var hidden = label.IndexOf("##", StringComparison.Ordinal);
 		return hidden < 0 ? label : label.AsSpan(0, hidden);
@@ -189,9 +187,15 @@ public static partial class M3Widgets
 
 		Span<char> buffer = stackalloc char[64];
 		int length;
-		if (parsed.Specifier is 'd' or 'i' or 'u')
+		if (parsed.Specifier == 'u')
 		{
-			_ = ((int)value).TryFormat(buffer, out length, provider: CultureInfo.InvariantCulture);
+			var clamped = (uint)Math.Clamp(Math.Truncate((double)value), 0d, uint.MaxValue);
+			_ = clamped.TryFormat(buffer, out length, provider: CultureInfo.InvariantCulture);
+		}
+		else if (parsed.Specifier is 'd' or 'i')
+		{
+			var clamped = (int)Math.Clamp(Math.Truncate((double)value), int.MinValue, int.MaxValue);
+			_ = clamped.TryFormat(buffer, out length, provider: CultureInfo.InvariantCulture);
 		}
 		else
 		{
@@ -230,14 +234,32 @@ public static partial class M3Widgets
 		}
 
 		number.CopyTo(result[offset..]);
-		return Unescape(string.Concat(format.AsSpan(0, parsed.Start), result[..(number.Length + signLength + padding)], format.AsSpan(parsed.End)));
+		var formatted = result[..(number.Length + signLength + padding)];
+		var prefix = format.AsSpan(0, parsed.Start);
+		var suffix = format.AsSpan(parsed.End);
+		var totalMax = prefix.Length + formatted.Length + suffix.Length;
+		Span<char> output = totalMax <= 128 ? stackalloc char[totalMax] : new char[totalMax];
+		var pos = CopyUnescaped(prefix, output);
+		formatted.CopyTo(output[pos..]);
+		pos += formatted.Length;
+		pos += CopyUnescaped(suffix, output[pos..]);
+		return new string(output[..pos]);
 	}
 
-	private static string Unescape(string text)
+	private static int CopyUnescaped(ReadOnlySpan<char> source, Span<char> destination)
 	{
-		return text.Contains("%%", StringComparison.Ordinal)
-			? text.Replace("%%", "%", StringComparison.Ordinal)
-			: text;
+		var written = 0;
+		for (var i = 0; i < source.Length; i++)
+		{
+			var c = source[i];
+			destination[written++] = c;
+			if (c == '%' && i + 1 < source.Length && source[i + 1] == '%')
+			{
+				i++;
+			}
+		}
+
+		return written;
 	}
 
 	internal static void Reset()

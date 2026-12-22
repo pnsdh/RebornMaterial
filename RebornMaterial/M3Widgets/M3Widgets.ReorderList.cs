@@ -24,8 +24,15 @@ public static partial class M3Widgets
 			ResetReorder();
 		}
 
+		var effectivelyEnabled = enabled && (ImGuiP.GetItemFlags() & ImGuiItemFlags.Disabled) == 0;
 		var ours = _reorderList == listKey && _reorderIndex >= 0;
-		var dragging = enabled && ours && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4f * scale);
+		if (ours && _reorderIndex >= items.Count)
+		{
+			ResetReorder();
+			ours = false;
+		}
+
+		var dragging = effectivelyEnabled && ours && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4f * scale);
 		var moved = false;
 		var keyMoveFrom = -1;
 		var keyMoveTo = -1;
@@ -57,7 +64,7 @@ public static partial class M3Widgets
 				_reorderFrame = ImGui.GetFrameCount();
 			}
 
-			if (enabled && focused && keyMoveFrom < 0 && ImGui.GetIO().KeyCtrl)
+			if (effectivelyEnabled && !dragging && focused && keyMoveFrom < 0 && ImGui.GetIO().KeyCtrl)
 			{
 				var target = ImGui.IsKeyPressed(ImGuiKey.UpArrow) ? i - 1 : ImGui.IsKeyPressed(ImGuiKey.DownArrow) ? i + 1 : i;
 				if (target != i && target >= 0 && target < items.Count)
@@ -113,12 +120,12 @@ public static partial class M3Widgets
 		if (_reorderList == listKey && _reorderIndex >= 0)
 		{
 			_reorderFrame = ImGui.GetFrameCount();
-			if (!enabled || !ImGui.IsMouseDown(ImGuiMouseButton.Left))
+			if (!effectivelyEnabled || !ImGui.IsMouseDown(ImGuiMouseButton.Left))
 			{
 				_reorderList = 0;
 				_reorderIndex = -1;
 			}
-			else if (dragging && enabled && items.Count > 0)
+			else if (dragging && items.Count > 0)
 			{
 				ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNs);
 				var target = Math.Clamp((int)MathF.Floor((ImGui.GetMousePos().Y - top) / (height + gap)), 0, items.Count - 1);
@@ -137,8 +144,22 @@ public static partial class M3Widgets
 	private static void Move<T>(IList<T> items, int from, int to, ref int selected)
 	{
 		var item = items[from];
-		items.RemoveAt(from);
-		items.Insert(to, item);
+		if (from < to)
+		{
+			for (var i = from; i < to; i++)
+			{
+				items[i] = items[i + 1];
+			}
+		}
+		else
+		{
+			for (var i = from; i > to; i--)
+			{
+				items[i] = items[i - 1];
+			}
+		}
+
+		items[to] = item;
 
 		if (selected == from)
 		{

@@ -80,7 +80,8 @@ public static partial class M3Widgets
 		var key = ImGui.GetID(id);
 		var copied = IsShowingCopied(key);
 
-		var pressed = IconButton(id, copied ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy, copied ? "Copied" : tooltip, style, copied ? M3.Scheme.Success : null, diameter, enabled);
+		var tint = copied && style is M3ButtonStyle.Text or M3ButtonStyle.Outlined or M3ButtonStyle.Elevated ? M3.Scheme.Success : (Vector4?)null;
+		var pressed = IconButton(id, copied ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy, copied ? "Copied" : tooltip, style, tint, diameter, enabled);
 		return pressed && Copy(key, text, snackbar);
 	}
 

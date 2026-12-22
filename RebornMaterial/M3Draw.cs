@@ -97,11 +97,11 @@ public static class M3Draw
 			drawList.AddRectFilled(new Vector2(x, solidTop), new Vector2(right, solidBottom), M3.U32(color));
 		}
 
+		var nearColor = M3.U32(color, color.W * SmoothFade(0f));
 		for (var band = 0; band < RailFadeBands; band++)
 		{
 			var near = (float)band / RailFadeBands;
 			var far = (float)(band + 1) / RailFadeBands;
-			var nearColor = M3.U32(color, color.W * SmoothFade(near));
 			var farColor = M3.U32(color, color.W * SmoothFade(far));
 
 			drawList.AddRectFilledMultiColor(
@@ -113,6 +113,8 @@ public static class M3Draw
 				new Vector2(x, solidBottom + (fade * near)),
 				new Vector2(right, solidBottom + (fade * far)),
 				nearColor, nearColor, farColor, farColor);
+
+			nearColor = farColor;
 		}
 	}
 
@@ -123,13 +125,14 @@ public static class M3Draw
 
 	public static void Arc(ImDrawListPtr drawList, Vector2 center, float radius, float from, float to, Vector4 color, float thickness)
 	{
-		if (to - from <= 0.001f)
+		if (!float.IsFinite(from) || !float.IsFinite(to) || !float.IsFinite(radius) || !float.IsFinite(thickness)
+			|| radius <= 0f || thickness <= 0f || to - from <= 0.001f)
 		{
 			return;
 		}
 
 		const float top = -MathF.PI * 0.5f;
-		var segments = Math.Max(4, (int)MathF.Ceiling(48f * (to - from)));
+		var segments = Math.Clamp((int)MathF.Ceiling(48f * (to - from)), 4, 256);
 		drawList.PathArcTo(center, radius, top + (MathF.Tau * from), top + (MathF.Tau * to), segments);
 		drawList.PathStroke(M3.U32(color), ImDrawFlags.None, thickness);
 	}
@@ -143,8 +146,13 @@ public static class M3Draw
 
 	public static void WindowBackdrop(float rounding, float height = 200f, float alpha = 1f)
 	{
+		if (!float.IsFinite(alpha) || !float.IsFinite(height))
+		{
+			return;
+		}
+
 		alpha = Math.Clamp(alpha, 0f, 1f);
-		if (alpha <= 0f)
+		if (alpha <= 0f || height <= 0f)
 		{
 			return;
 		}
@@ -153,9 +161,14 @@ public static class M3Draw
 		var drawList = ImGui.GetWindowDrawList();
 		var windowPos = ImGui.GetWindowPos();
 		var windowSize = ImGui.GetWindowSize();
+		if (windowSize.X <= 0f || windowSize.Y <= 0f)
+		{
+			return;
+		}
+
 		var top = M3.Alpha(s.SurfaceContainer, 0.65f * alpha);
 		var max = new Vector2(windowPos.X + windowSize.X, windowPos.Y + MathF.Min(height * M3.Scale, windowSize.Y));
-		rounding = MathF.Min(rounding, (max.Y - windowPos.Y) * 0.5f);
+		rounding = Math.Clamp(rounding, 0f, (max.Y - windowPos.Y) * 0.5f);
 
 		drawList.PushClipRect(windowPos, windowPos + windowSize, false);
 		if (rounding > 0f)
@@ -180,8 +193,10 @@ public static class M3Draw
 
 	public static unsafe Vector2 MeasureIcon(FontAwesomeIcon icon)
 	{
-		var iconFont = M3Fork.IconFont; // Fork: the text-sized icon font
-		var measuredFor = ((nint)iconFont.Handle, iconFont.FontSize, (int)MathF.Round(ImGui.GetFontSize() / ImGui.GetFont().FontSize * 1000f));
+		var iconFont = UiBuilder.IconFont;
+		var baseSize = ImGui.GetFont().FontSize;
+		var scaleKey = baseSize > 0f ? (int)MathF.Round(ImGui.GetFontSize() / baseSize * 1000f) : 1000;
+		var measuredFor = ((nint)iconFont.Handle, iconFont.FontSize, scaleKey);
 		if (measuredFor != _iconSizesFor)
 		{
 			_iconSizes.Clear();
@@ -193,27 +208,51 @@ public static class M3Draw
 			return size;
 		}
 
-		using var font = ImRaii.PushFont(iconFont);
-		size = ImGui.CalcTextSize(Glyph(icon));
+		ImGui.PushFont(iconFont);
+		try
+		{
+			size = ImGui.CalcTextSize(Glyph(icon));
+		}
+		finally
+		{
+			ImGui.PopFont();
+		}
+
 		_iconSizes[icon] = size;
 		return size;
 	}
 
-	// Fork: draws in the box MeasureIcon gives at position, with the inked shape centred in it.
 	public static void Icon(ImDrawListPtr drawList, FontAwesomeIcon icon, Vector2 position, Vector4 color)
 	{
-		IconCentered(drawList, icon, position, position + MeasureIcon(icon), color);
+		position += M3Fork.InkOffset(icon); // Fork: centred on the inked shape, not the advance box
+		var iconFont = UiBuilder.IconFont;
+		ImGui.PushFont(iconFont);
+		try
+		{
+			drawList.AddText(iconFont, ImGui.GetFontSize(), position, M3.TextU32(color), Glyph(icon));
+		}
+		finally
+		{
+			ImGui.PopFont();
+		}
 	}
 
-	// Fork: text-sized icon font, centred on the glyph's inked shape rather than its advance box.
 	public static void IconCentered(ImDrawListPtr drawList, FontAwesomeIcon icon, Vector2 min, Vector2 max, Vector4 color, float scale = 1f)
 	{
-		var iconFont = M3Fork.IconFont;
-		using var font = ImRaii.PushFont(iconFont);
+		var iconFont = UiBuilder.IconFont;
 		var text = Glyph(icon);
-		var fontSize = ImGui.GetFontSize() * scale;
-		var position = M3Fork.InkCenteredPosition(iconFont, fontSize, icon, (min + max) * 0.5f, ImGui.CalcTextSize(text) * scale);
-		drawList.AddText(iconFont, fontSize, position, M3.TextU32(color), text);
+		var size = MeasureIcon(icon) * scale;
+		var position = min + (((max - min) - size) * 0.5f);
+		position += M3Fork.InkOffset(icon, scale); // Fork: centred on the inked shape, not the advance box
+		ImGui.PushFont(iconFont);
+		try
+		{
+			drawList.AddText(iconFont, ImGui.GetFontSize() * scale, position, M3.TextU32(color), text);
+		}
+		finally
+		{
+			ImGui.PopFont();
+		}
 	}
 
 	public static void FocusRing(Vector2 min, Vector2 max, float rounding, ImDrawFlags flags = ImDrawFlags.RoundCornersAll)
@@ -256,8 +295,9 @@ public static class M3Draw
 		}
 
 		var tip = Rotate(arm * 0.6f, 0f);
-		drawList.AddLine(Rotate(-arm * 0.6f, -arm), tip, M3.U32(color), thickness);
-		drawList.AddLine(tip, Rotate(-arm * 0.6f, arm), M3.U32(color), thickness);
+		var col = M3.U32(color);
+		drawList.AddLine(Rotate(-arm * 0.6f, -arm), tip, col, thickness);
+		drawList.AddLine(tip, Rotate(-arm * 0.6f, arm), col, thickness);
 	}
 
 	public static void TextWrapped(string text)
@@ -278,11 +318,16 @@ public static class M3Draw
 	public static float WrappedText(string text, Vector2 position, float wrapWidth, Vector4 color)
 	{
 		ImGui.SetCursorScreenPos(position);
-		using (ImRaii.PushColor(ImGuiCol.Text, M3.TextColor(color)))
+		ImGui.PushStyleColor(ImGuiCol.Text, M3.TextColor(color));
+		try
 		{
 			ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + wrapWidth);
 			ImGui.TextUnformatted(text);
 			ImGui.PopTextWrapPos();
+		}
+		finally
+		{
+			ImGui.PopStyleColor();
 		}
 
 		return ImGui.GetItemRectMax().Y;
@@ -348,6 +393,11 @@ public static class M3Motion
 
 	public static float CubicBezier(float t, float x1, float y1, float x2, float y2)
 	{
+		if (!float.IsFinite(t))
+		{
+			return 0f;
+		}
+
 		t = Math.Clamp(t, 0f, 1f);
 		if (t <= 0f || t >= 1f)
 		{
@@ -405,6 +455,11 @@ public static class M3Motion
 			if (MathF.Abs(target - current) >= 0.001f)
 			{
 				var delta = ImGui.GetIO().DeltaTime;
+				if (!float.IsFinite(delta) || delta <= 0f)
+				{
+					return current;
+				}
+
 				var step = duration <= 0f ? 1f : 1f - MathF.Exp(-delta / (duration * 0.35f));
 				current = float.Lerp(current, target, Math.Clamp(step, 0f, 1f));
 				_values.Set(id, current);
@@ -429,7 +484,13 @@ public static class M3Motion
 			return target;
 		}
 
-		var step = 1f - MathF.Exp(-ImGui.GetIO().DeltaTime / (duration * 0.35f));
+		var delta = ImGui.GetIO().DeltaTime;
+		if (!float.IsFinite(delta) || delta <= 0f)
+		{
+			return current;
+		}
+
+		var step = 1f - MathF.Exp(-delta / (duration * 0.35f));
 		return float.Lerp(current, target, Math.Clamp(step, 0f, 1f));
 	}
 

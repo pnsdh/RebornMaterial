@@ -3,19 +3,15 @@ using System.Runtime.InteropServices;
 
 namespace RebornMaterial;
 
-internal sealed class M3FrameCache<T>(int capacity, Func<int> frameCounter)
+internal sealed class M3FrameCache<T>(int capacity, Func<int>? frameCounter = null)
 {
 	private readonly Dictionary<uint, (T Value, int Frame)> _entries = [];
 	private int _limit;
 
-	public M3FrameCache(int capacity)
-		: this(capacity, DefaultFrameCounter)
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	private int CurrentFrame()
 	{
-	}
-
-	private static int DefaultFrameCounter()
-	{
-		return ImGui.GetFrameCount();
+		return frameCounter is null ? ImGui.GetFrameCount() : frameCounter();
 	}
 
 	public int Count => _entries.Count;
@@ -29,15 +25,22 @@ internal sealed class M3FrameCache<T>(int capacity, Func<int> frameCounter)
 			return false;
 		}
 
-		entry.Frame = frameCounter();
+		entry.Frame = CurrentFrame();
 		value = entry.Value;
 		return true;
 	}
 
 	public void Set(uint key, T value)
 	{
-		var frame = frameCounter();
-		if (_entries.Count >= Math.Max(capacity, _limit) && !_entries.ContainsKey(key))
+		var frame = CurrentFrame();
+		ref var existing = ref CollectionsMarshal.GetValueRefOrNullRef(_entries, key);
+		if (!Unsafe.IsNullRef(ref existing))
+		{
+			existing = (value, frame);
+			return;
+		}
+
+		if (_entries.Count >= Math.Max(capacity, _limit))
 		{
 			foreach (var (stale, entry) in _entries)
 			{

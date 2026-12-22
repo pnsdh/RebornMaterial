@@ -1,4 +1,5 @@
 using System.Reflection;
+using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 
 namespace RebornMaterial;
@@ -7,8 +8,10 @@ public static class M3Brand
 {
 	private static Assembly? _logoAssembly;
 	private static string? _logoResource;
+	private static ISharedImmediateTexture? _logoTexture;
 	private static int _logoFrame = -1;
 	private static IDalamudTextureWrap? _logo;
+	private static Func<IDalamudTextureWrap?>? _logoProvider;
 
 	public static string Name { get; set; } = string.Empty;
 
@@ -18,12 +21,21 @@ public static class M3Brand
 
 	public static float? LogoCornerFraction { get; set; }
 
-	public static Func<IDalamudTextureWrap?>? LogoProvider { get; set; }
+	public static Func<IDalamudTextureWrap?>? LogoProvider
+	{
+		get => _logoProvider;
+		set
+		{
+			_logoProvider = value;
+			_logoFrame = -1;
+		}
+	}
 
 	public static void SetLogoResource(Assembly assembly, string resourceName)
 	{
 		_logoAssembly = assembly;
 		_logoResource = resourceName;
+		_logoTexture = null;
 		_logoFrame = -1;
 	}
 
@@ -40,14 +52,14 @@ public static class M3Brand
 			_logoFrame = frame;
 			try
 			{
-				if (LogoProvider != null)
+				if (_logoProvider != null)
 				{
-					_logo = LogoProvider();
+					_logo = _logoProvider();
 				}
-				else if (_logoAssembly != null && _logoResource != null
-					&& M3Services.TextureProvider.GetFromManifestResource(_logoAssembly, _logoResource).TryGetWrap(out var logo, out _))
+				else if (_logoAssembly != null && _logoResource != null && M3Services.TextureProvider != null)
 				{
-					_logo = logo;
+					_logoTexture ??= M3Services.TextureProvider.GetFromManifestResource(_logoAssembly, _logoResource);
+					_logo = _logoTexture.TryGetWrap(out var logo, out _) ? logo : null;
 				}
 				else
 				{
@@ -92,12 +104,13 @@ public static class M3Brand
 	{
 		_logoAssembly = null;
 		_logoResource = null;
+		_logoTexture = null;
 		_logo = null;
 		_logoFrame = -1;
 		Name = string.Empty;
 		Version = string.Empty;
 		FallbackIcon = FontAwesomeIcon.Fire;
 		LogoCornerFraction = null;
-		LogoProvider = null;
+		_logoProvider = null;
 	}
 }

@@ -17,14 +17,18 @@ public static class M3SubGroup
 		return new Scope(start, indent, accent ?? M3.Scheme.OutlineVariant);
 	}
 
-	public readonly struct Scope(Vector2 start, float indent, Vector4 accent) : IDisposable
+	public struct Scope(Vector2 start, float indent, Vector4 accent) : IDisposable
 	{
+		private bool _disposed;
+
 		public void Dispose()
 		{
-			if (indent <= 0f)
+			if (_disposed || indent <= 0f)
 			{
 				return;
 			}
+
+			_disposed = true;
 
 			var scale = M3.Scale;
 			ImGui.Dummy(new Vector2(0f, 2f * scale));
@@ -57,6 +61,10 @@ public readonly struct M3RowInfo
 	public bool ControlBelow { get; init; }
 
 	public string? Tooltip { get; init; }
+
+	public Vector2 AccessoryPosition { get; init; }
+
+	public float AccessorySize { get; init; }
 }
 
 public static class M3SettingRow
@@ -64,6 +72,18 @@ public static class M3SettingRow
 	private static float PaddingX => M3Style.Spacing(12f, 8f);
 	private static float PaddingY => M3Style.Spacing(9f, 5f);
 	private static float ControlGap => M3Style.Spacing(16f, 10f);
+	private static float AccessoryGap => M3Style.Spacing(6f, 4f);
+
+	private static float _reserveNext;
+
+	public static M3RowInfo LastRow { get; private set; }
+
+	public static M3RowInfo ReservedRow { get; private set; }
+
+	public static void ReserveNext(float size)
+	{
+		_reserveNext = MathF.Max(0f, size);
+	}
 
 	private static float MinLabelWidth => 120f * M3.Scale;
 
@@ -76,7 +96,7 @@ public static class M3SettingRow
 
 	private static float IconWidth(FontAwesomeIcon icon)
 	{
-		return icon == FontAwesomeIcon.None ? 0f : M3Fork.IconSlotWidth(0f) + (10f * M3.Scale); // Fork: fixed slot
+		return icon == FontAwesomeIcon.None ? 0f : M3Fork.MeasureSlot(icon).X + (10f * M3.Scale);
 	}
 
 	private static string? TakeDescription(string label, ref string? supporting)
@@ -112,23 +132,27 @@ public static class M3SettingRow
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var description = TakeDescription(label, ref supporting);
+		var accessory = _reserveNext;
+		_reserveNext = 0f;
+		var accessoryRoom = accessory > 0f ? accessory + AccessoryGap : 0f;
 
 		var min = ImGui.GetCursorScreenPos();
 		var width = RowWidth;
 
 		var texture = M3Draw.Usable(leadingTexture) ? leadingTexture : null;
 		var textureExtent = texture == null ? 0f : leadingTextureSize * scale;
+		var leadingIconSize = texture == null && leadingIcon != FontAwesomeIcon.None ? M3Fork.MeasureSlot(leadingIcon) : Vector2.Zero;
 		var iconWidth = texture != null
 			? textureExtent + (10f * scale)
-			: IconWidth(leadingIcon);
+			: leadingIcon != FontAwesomeIcon.None ? leadingIconSize.X + (10f * scale) : 0f;
 		var textLeft = min.X + PaddingX + iconWidth;
 		var innerWidth = InnerWidth(width, iconWidth);
 
 		var hasControl = controlSize.X > 0f && controlSize.Y > 0f;
-		var controlBelow = hasControl && innerWidth - controlSize.X - ControlGap < MinLabelWidth;
+		var controlBelow = hasControl && innerWidth - controlSize.X - accessoryRoom - ControlGap < MinLabelWidth;
 		var labelWidth = hasControl && !controlBelow
-			? MathF.Max(32f * scale, innerWidth - controlSize.X - ControlGap)
-			: innerWidth;
+			? MathF.Max(32f * scale, innerWidth - controlSize.X - accessoryRoom - ControlGap)
+			: MathF.Max(32f * scale, innerWidth - accessoryRoom);
 
 		var labelSize = string.IsNullOrEmpty(label) ? Vector2.Zero : ImGui.CalcTextSize(label, false, labelWidth);
 
@@ -142,7 +166,7 @@ public static class M3SettingRow
 		var headlineHeight = hasControl && !controlBelow
 			? MathF.Max(labelSize.Y, controlSize.Y)
 			: labelSize.Y;
-		headlineHeight = MathF.Max(headlineHeight, textureExtent);
+		headlineHeight = MathF.Max(MathF.Max(headlineHeight, textureExtent), accessory);
 		var belowHeight = hasControl && controlBelow ? controlSize.Y + (8f * scale) : 0f;
 		var height = (PaddingY * 2f) + headlineHeight + supportingHeight + belowHeight;
 
@@ -169,9 +193,8 @@ public static class M3SettingRow
 		}
 		else if (leadingIcon != FontAwesomeIcon.None)
 		{
-			var iconSize = M3Draw.MeasureIcon(leadingIcon);
-			M3Draw.Icon(drawList, leadingIcon,
-				new Vector2(min.X + PaddingX + ((M3Fork.IconSlotWidth(0f) - iconSize.X) * 0.5f), min.Y + PaddingY + ((headlineHeight - iconSize.Y) * 0.5f)),
+			M3Fork.SlotIcon(drawList, leadingIcon,
+				new Vector2(min.X + PaddingX, min.Y + PaddingY + ((headlineHeight - leadingIconSize.Y) * 0.5f)),
 				M3.Alpha(s.Primary, disabled ? M3.DisabledContent : 0.9f));
 		}
 
@@ -204,7 +227,11 @@ public static class M3SettingRow
 			ImGui.SetCursorScreenPos(controlPosition);
 		}
 
-		return new M3RowInfo
+		var accessoryX = hasControl && !controlBelow
+			? controlPosition.X - AccessoryGap - accessory
+			: max.X - PaddingX - accessory;
+
+		LastRow = new M3RowInfo
 		{
 			Min = min,
 			Max = max,
@@ -213,7 +240,15 @@ public static class M3SettingRow
 			Hovered = hovered,
 			ControlBelow = controlBelow,
 			Tooltip = description,
+			AccessoryPosition = new Vector2(accessoryX, min.Y + PaddingY + ((headlineHeight - accessory) * 0.5f)),
+			AccessorySize = accessory,
 		};
+		if (accessory > 0f)
+		{
+			ReservedRow = LastRow;
+		}
+
+		return LastRow;
 	}
 
 	private static void StrikeLines(ImDrawListPtr drawList, string label, Vector2 origin, float wrapWidth, uint color, float thickness)
@@ -246,7 +281,8 @@ public static class M3SettingRow
 				}
 
 				cut = Math.Min(cut, paragraph.Length);
-				var width = cut > 0 ? MathF.Min(ImGui.CalcTextSize(paragraph[..cut]).X, wrapWidth) : 0f;
+				var lineSpan = cut > 0 ? paragraph[..cut].TrimEnd(" \t"u8) : [];
+				var width = lineSpan.Length > 0 ? MathF.Min(ImGui.CalcTextSize(lineSpan).X, wrapWidth) : 0f;
 				if (width > 0f)
 				{
 					drawList.AddLine(new Vector2(origin.X, y), new Vector2(origin.X + width, y), color, thickness);
@@ -280,8 +316,10 @@ public static class M3SettingRow
 		var description = TakeDescription(label, ref supporting);
 		var width = RowWidth;
 
-		var iconWidth = leadingIcon == FontAwesomeIcon.None ? 0f : M3Fork.IconSlotWidth(0f) + (12f * scale); // Fork: fixed slot
-		var trailingWidth = trailingIcon == FontAwesomeIcon.None ? 0f : M3Draw.MeasureIcon(trailingIcon).X + (12f * scale);
+		var leadingIconSize = leadingIcon == FontAwesomeIcon.None ? Vector2.Zero : M3Fork.MeasureSlot(leadingIcon);
+		var trailingIconSize = trailingIcon == FontAwesomeIcon.None ? Vector2.Zero : M3Draw.MeasureIcon(trailingIcon);
+		var iconWidth = leadingIcon == FontAwesomeIcon.None ? 0f : leadingIconSize.X + (12f * scale);
+		var trailingWidth = trailingIcon == FontAwesomeIcon.None ? 0f : trailingIconSize.X + (12f * scale);
 		var textWidth = MathF.Max(32f * scale, width - (PaddingX * 2f) - iconWidth - trailingWidth);
 
 		var labelSize = ImGui.CalcTextSize(label, false, textWidth);
@@ -315,7 +353,7 @@ public static class M3SettingRow
 			ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 		}
 
-		if (mouseOver)
+		if (mouseOver || M3Tooltip.ItemFocused())
 		{
 			M3Tooltip.Show(description);
 		}
@@ -323,8 +361,7 @@ public static class M3SettingRow
 		var textLeft = min.X + PaddingX + iconWidth;
 		if (leadingIcon != FontAwesomeIcon.None)
 		{
-			var iconSize = M3Draw.MeasureIcon(leadingIcon);
-			M3Draw.Icon(drawList, leadingIcon, new Vector2(min.X + PaddingX + ((M3Fork.IconSlotWidth(0f) - iconSize.X) * 0.5f), min.Y + PaddingY + ((labelSize.Y - iconSize.Y) * 0.5f)), M3.Alpha(tone, dim));
+			M3Fork.SlotIcon(drawList, leadingIcon, new Vector2(min.X + PaddingX, min.Y + PaddingY + ((labelSize.Y - leadingIconSize.Y) * 0.5f)), M3.Alpha(tone, dim));
 		}
 
 		_ = M3Draw.WrappedText(label, new Vector2(textLeft, min.Y + PaddingY), textWidth, M3.Alpha(s.OnSurface, 0.95f * dim));
@@ -338,9 +375,8 @@ public static class M3SettingRow
 
 		if (trailingIcon != FontAwesomeIcon.None)
 		{
-			var iconSize = M3Draw.MeasureIcon(trailingIcon);
 			M3Draw.Icon(drawList, trailingIcon,
-				new Vector2(max.X - PaddingX - iconSize.X, min.Y + ((height - iconSize.Y) * 0.5f)),
+				new Vector2(max.X - PaddingX - trailingIconSize.X, min.Y + ((height - trailingIconSize.Y) * 0.5f)),
 				M3.Alpha(s.OnSurfaceVariant, (hovered ? 1f : 0.7f) * dim));
 		}
 

@@ -20,6 +20,7 @@ public static class M3Style
 
 	public static Scope Push(M3Density density = M3Density.Comfortable)
 	{
+		var font = M3.PushBody();
 		var compact = density != M3Density.Comfortable;
 		var s = M3.Scheme;
 		var scale = M3.Scale;
@@ -35,10 +36,10 @@ public static class M3Style
 		Color(ImGuiCol.Text, M3.TextColor(s.OnSurface));
 		Color(ImGuiCol.TextDisabled, M3.TextColor(s.OnSurfaceVariant, M3.DisabledContent));
 		Color(ImGuiCol.WindowBg, M3.Alpha(s.Surface, 0.97f));
-		Color(ImGuiCol.ChildBg, new Vector4(0f, 0f, 0f, 0f));
+		Color(ImGuiCol.ChildBg, Vector4.Zero);
 		Color(ImGuiCol.PopupBg, M3.Alpha(s.SurfaceContainerHigh, 0.99f));
 		Color(ImGuiCol.Border, M3.Alpha(s.OutlineVariant, 0.80f));
-		Color(ImGuiCol.BorderShadow, new Vector4(0f, 0f, 0f, 0f));
+		Color(ImGuiCol.BorderShadow, Vector4.Zero);
 
 		Color(ImGuiCol.FrameBg, M3.Alpha(s.SurfaceContainerHighest, 0.90f));
 		Color(ImGuiCol.FrameBgHovered, M3.StateLayer(s.SurfaceContainerHighest, s.OnSurface, true, false));
@@ -49,7 +50,7 @@ public static class M3Style
 		Color(ImGuiCol.TitleBgCollapsed, M3.Alpha(s.SurfaceContainerLow, 0.85f));
 		Color(ImGuiCol.MenuBarBg, s.SurfaceContainer);
 
-		Color(ImGuiCol.ScrollbarBg, new Vector4(0f, 0f, 0f, 0f));
+		Color(ImGuiCol.ScrollbarBg, Vector4.Zero);
 		Color(ImGuiCol.ScrollbarGrab, M3.Alpha(s.Outline, 0.45f));
 		Color(ImGuiCol.ScrollbarGrabHovered, M3.Alpha(s.Outline, 0.70f));
 		Color(ImGuiCol.ScrollbarGrabActive, M3.Alpha(s.Primary, 0.80f));
@@ -70,7 +71,7 @@ public static class M3Style
 		Color(ImGuiCol.SeparatorHovered, M3.Alpha(s.Primary, 0.60f));
 		Color(ImGuiCol.SeparatorActive, s.Primary);
 
-		Color(ImGuiCol.ResizeGrip, new Vector4(0f, 0f, 0f, 0f));
+		Color(ImGuiCol.ResizeGrip, Vector4.Zero);
 		Color(ImGuiCol.ResizeGripHovered, M3.Alpha(s.Primary, 0.35f));
 		Color(ImGuiCol.ResizeGripActive, M3.Alpha(s.Primary, 0.65f));
 
@@ -91,7 +92,7 @@ public static class M3Style
 		Color(ImGuiCol.TableHeaderBg, s.SurfaceContainerHigh);
 		Color(ImGuiCol.TableBorderStrong, M3.Alpha(s.Outline, 0.55f));
 		Color(ImGuiCol.TableBorderLight, M3.Alpha(s.OutlineVariant, 0.55f));
-		Color(ImGuiCol.TableRowBg, new Vector4(0f, 0f, 0f, 0f));
+		Color(ImGuiCol.TableRowBg, Vector4.Zero);
 		Color(ImGuiCol.TableRowBgAlt, M3.Alpha(s.OnSurface, 0.035f));
 
 		Color(ImGuiCol.TextSelectedBg, M3.Alpha(s.Primary, 0.35f));
@@ -137,17 +138,17 @@ public static class M3Style
 		Num(ImGuiStyleVar.ChildBorderSize, 0f);
 		Num(ImGuiStyleVar.PopupBorderSize, 1f * scale);
 		Num(ImGuiStyleVar.FrameBorderSize, 0f);
-		Num(ImGuiStyleVar.WindowRounding, compact ? M3.ShapeMedium : M3.ShapeLarge);
-		Num(ImGuiStyleVar.ChildRounding, M3.ShapeMedium);
-		Num(ImGuiStyleVar.FrameRounding, M3.ShapeSmall);
-		Num(ImGuiStyleVar.PopupRounding, M3.ShapeMedium);
+		Num(ImGuiStyleVar.WindowRounding, (compact ? 12f : 16f) * scale);
+		Num(ImGuiStyleVar.ChildRounding, 12f * scale);
+		Num(ImGuiStyleVar.FrameRounding, 8f * scale);
+		Num(ImGuiStyleVar.PopupRounding, 12f * scale);
 		Num(ImGuiStyleVar.ScrollbarRounding, M3.ShapeFull);
 		Num(ImGuiStyleVar.GrabRounding, M3.ShapeFull);
-		Num(ImGuiStyleVar.TabRounding, M3.ShapeSmall);
+		Num(ImGuiStyleVar.TabRounding, 8f * scale);
 
 		var previous = Density;
 		Density = density;
-		return new Scope(colors, vars, M3.PushBody(), previous);
+		return new Scope(colors, vars, font, previous);
 	}
 
 	internal static void Reset()

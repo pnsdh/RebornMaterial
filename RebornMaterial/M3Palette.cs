@@ -13,13 +13,14 @@ public sealed class TonalPalette(float hue, float chroma)
 	{
 		get
 		{
-			var key = (int)MathF.Round(tone * 10f);
+			var clamped = float.IsFinite(tone) ? Math.Clamp(tone, 0f, 100f) : 0f;
+			var key = (int)MathF.Round(clamped * 10f);
 			if (_cache.TryGetValue(key, out var cached))
 			{
 				return cached;
 			}
 
-			var color = M3ColorMath.FromLch(Math.Clamp(tone, 0f, 100f), Chroma, Hue);
+			var color = M3ColorMath.FromLch(clamped, Chroma, Hue);
 			_cache[key] = color;
 			return color;
 		}
@@ -109,6 +110,7 @@ public sealed class M3Scheme
 		IsLight = light;
 		IsNeutral = core.IsNeutral;
 		Contrast = contrast;
+		PrimaryHue = core.Primary.Hue;
 
 		PrimaryFixed = p[90];
 		PrimaryFixedDim = p[80];
@@ -236,6 +238,7 @@ public sealed class M3Scheme
 	public bool IsLight { get; }
 	public bool IsNeutral { get; }
 	public float Contrast { get; }
+	internal float PrimaryHue { get; }
 
 	public Vector4 Primary { get; }
 	public Vector4 OnPrimary { get; }
@@ -327,8 +330,19 @@ public static class M3ColorMath
 
 	public static float WrapHue(float hue)
 	{
+		if (!float.IsFinite(hue))
+		{
+			return 0f;
+		}
+
 		hue %= 360f;
-		return hue < 0f ? hue + 360f : hue;
+		if (hue < 0f)
+		{
+			hue += 360f;
+			return hue >= 360f ? 0f : hue;
+		}
+
+		return hue;
 	}
 
 	public static Vector4 FromRgb(uint rgb)
@@ -344,7 +358,7 @@ public static class M3ColorMath
 	{
 		static int Channel(float value)
 		{
-			return (int)MathF.Round(Math.Clamp(value, 0f, 1f) * 255f);
+			return float.IsFinite(value) ? (int)MathF.Round(Math.Clamp(value, 0f, 1f) * 255f) : 0;
 		}
 
 		return alpha
@@ -433,7 +447,7 @@ public static class M3ColorMath
 
 	public static Vector4 Over(Vector4 color, Vector4 background)
 	{
-		var alpha = Math.Clamp(color.W, 0f, 1f);
+		var alpha = float.IsFinite(color.W) ? Math.Clamp(color.W, 0f, 1f) : 0f;
 		return new Vector4(
 			float.Lerp(background.X, color.X, alpha),
 			float.Lerp(background.Y, color.Y, alpha),
@@ -443,7 +457,7 @@ public static class M3ColorMath
 
 	public static Vector4 FromLch(float lightness, float chroma, float hue)
 	{
-		if (chroma < 0.0001f)
+		if (chroma < 0.0001f || lightness <= 0f || lightness >= 100f)
 		{
 			return FromLab(lightness, 0f, 0f);
 		}
@@ -561,11 +575,13 @@ public static class M3ColorMath
 
 	private static float Linearize(float channel)
 	{
+		channel = float.IsFinite(channel) ? Math.Clamp(channel, 0f, 1f) : 0f;
 		return channel <= 0.04045f ? channel / 12.92f : MathF.Pow((channel + 0.055f) / 1.055f, 2.4f);
 	}
 
 	private static float Delinearize(float channel)
 	{
+		channel = float.IsFinite(channel) ? Math.Clamp(channel, 0f, 1f) : 0f;
 		return channel <= 0.0031308f ? channel * 12.92f : (1.055f * MathF.Pow(channel, 1f / 2.4f)) - 0.055f;
 	}
 }

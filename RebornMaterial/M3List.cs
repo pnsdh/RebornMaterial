@@ -39,18 +39,20 @@ public static class M3List
 		if (spanColumns)
 		{
 			var selectedFill = M3.Alpha(accent ?? s.SecondaryContainer, 0.85f);
+			using (ImRaii.PushId(id))
 			using (ImRaii.PushColor(ImGuiCol.Header, selectedFill)
 				.Push(ImGuiCol.HeaderHovered, selected ? M3.StateLayer(selectedFill, s.OnSurface, true, false) : M3.Alpha(s.OnSurface, M3.StateHover))
 				.Push(ImGuiCol.HeaderActive, M3.Alpha(s.OnSurface, M3.StatePressed)))
 			using (ImRaii.Disabled(!enabled))
 			{
-				clicked = ImGui.Selectable(id, selected, ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0f, height)) && enabled;
+				clicked = ImGui.Selectable("##item", selected, ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0f, height)) && enabled;
 			}
 
 			min = ImGui.GetItemRectMin();
 			max = ImGui.GetItemRectMax();
 			hovered = enabled && ImGui.IsItemHovered();
 			held = enabled && ImGui.IsItemActive();
+			M3Draw.FocusRing(min, max, M3.ShapeSmall);
 		}
 		else
 		{
@@ -87,7 +89,8 @@ public static class M3List
 
 		var x = min.X + (12f * scale);
 		var right = MathF.Min(max.X, contentRight) - (12f * scale);
-		var lead = selected ? s.OnSecondaryContainer : s.OnSurfaceVariant;
+		var selectedContent = selected && accent.HasValue ? M3.ContentOn(accent.Value) : s.OnSecondaryContainer;
+		var lead = selected ? selectedContent : s.OnSurfaceVariant;
 		if (M3Draw.Usable(leadingTexture))
 		{
 			var size = MathF.Min(height - (8f * scale), twoLine ? 40f * scale : 24f * scale);
@@ -122,22 +125,37 @@ public static class M3List
 		var room = MathF.Max(8f * scale, right - x);
 		var title = M3Navigation.Truncate(headline, room);
 		var lineHeight = ImGui.GetTextLineHeight();
-		var headColor = selected ? s.OnSecondaryContainer : s.OnSurface;
+		var headColor = selected ? selectedContent : s.OnSurface;
+		var subShown = twoLine ? M3Navigation.Truncate(supporting!, room) : string.Empty;
 		if (twoLine)
 		{
 			var gap = 2f * scale;
 			var top = min.Y + ((height - (lineHeight * 2f) - gap) * 0.5f);
 			drawList.AddText(new Vector2(x, top), M3.TextU32(headColor, dim), title);
-			drawList.AddText(new Vector2(x, top + lineHeight + gap), M3.TextU32(s.OnSurfaceVariant, dim), M3Navigation.Truncate(supporting!, room));
+			drawList.AddText(new Vector2(x, top + lineHeight + gap), M3.TextU32(s.OnSurfaceVariant, dim), subShown);
 		}
 		else
 		{
 			drawList.AddText(new Vector2(x, min.Y + ((height - lineHeight) * 0.5f)), M3.TextU32(headColor, dim), title);
 		}
 
-		if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+		if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled) || M3Tooltip.ItemFocused())
 		{
-			M3Tooltip.Show(tooltip ?? (title != headline ? headline : null));
+			if (tooltip != null)
+			{
+				M3Tooltip.Show(tooltip);
+			}
+			else if (!ReferenceEquals(title, headline) || (twoLine && !ReferenceEquals(subShown, supporting)))
+			{
+				if (twoLine)
+				{
+					M3Tooltip.ShowRich(headline, supporting!);
+				}
+				else
+				{
+					M3Tooltip.Show(headline);
+				}
+			}
 		}
 
 		return new M3ListItemResult(clicked, doubleClicked, rightClicked, hovered);

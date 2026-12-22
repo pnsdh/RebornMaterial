@@ -2,11 +2,12 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace RebornMaterial;
 
-// Fork: the library's own strings, translatable. The shared widgets (buttons, tooltips, menus, setting rows, cards,
-// text, banners, dialogs, snackbars, ...) pass the text they are given through T, so upstream's plain English
-// literals need no change at their call sites. Only text built from pieces or carrying a value is wrapped where it
-// is made, as a format string: string.Format(M3Fork.T("Open {0}"), name). tools/check-strings.py lists library
-// strings that have no translation here yet.
+// Fork: Korean for the library's own strings. Upstream translates through M3Localization.T, which ends here
+// (Fallback), so whatever upstream wraps itself is Korean without an edit. Most strings it still shows as plain
+// English; for those the shared widgets (buttons, tooltips, menus, setting rows, cards, text, banners, dialogs, ...)
+// pass the text they are given through T. Only text built from pieces or carrying a value is wrapped where it is
+// made, in the words upstream uses, so the same wrap arriving from upstream merges cleanly:
+// string.Format(M3Localization.T("Open {0}"), name). tools/check-strings.py lists strings with no translation here.
 public static partial class M3Fork
 {
 	private const int MaxIdLabels = 512;
@@ -16,31 +17,52 @@ public static partial class M3Fork
 	private static Dictionary<string, string>? _idLabelsFor;
 
 	/// <summary>
-	/// The plugin's own translation, asked first: it receives the English text and returns what to show. Returning
-	/// the text unchanged leaves it to the built-in translations (<see cref="Language"/>), so this only needs the
-	/// strings a plugin wants worded differently.
+	/// The plugin's own translation: it receives the English text and returns what to show. Returning the text
+	/// unchanged leaves it to the built-in translations (<see cref="Language"/>), so this only needs the strings a
+	/// plugin wants worded differently. A table loaded with <see cref="M3Localization.Load"/> comes before it.
 	/// </summary>
-	public static Func<string, string>? Localize { get; set; }
+	public static Func<string, string>? Localize
+	{
+		get;
+		set
+		{
+			field = value;
+			M3Localization.Refresh();
+		}
+	}
 
 	/// <summary>
 	/// Language of the built-in translations: <c>"ko"</c> for Korean, <c>"en"</c> (or any other) for the English
-	/// originals. Left null, it follows Dalamud's UI language. Set it from a plugin that has its own language setting.
+	/// originals. Left null, it follows the language given to <see cref="M3Localization.Load"/>, or Dalamud's UI
+	/// language without one. Set it from a plugin that has its own language setting.
 	/// </summary>
-	public static string? Language { get; set; }
+	public static string? Language
+	{
+		get;
+		set
+		{
+			if (field != value)
+			{
+				field = value;
+				M3Localization.Refresh();
+			}
+		}
+	}
 
-	/// <summary>
-	/// <paramref name="text"/> in the current language: <see cref="Localize"/> first, then the built-in table. In
-	/// "label##id" text only the label is translated, so the ImGui id stays the same in every language. Text without
-	/// a translation comes back unchanged, so passing text through more than once is harmless.
-	/// </summary>
+	/// <summary><see cref="M3Localization.T(string)"/> for text that may be null.</summary>
 	[return: NotNullIfNotNull(nameof(text))]
 	public static string? T(string? text)
 	{
-		if (string.IsNullOrEmpty(text))
-		{
-			return text;
-		}
+		return string.IsNullOrEmpty(text) ? text : M3Localization.T(text);
+	}
 
+	/// <summary>
+	/// <paramref name="text"/> as <see cref="Localize"/> or the built-in table has it; <see cref="M3Localization.T(string)"/>
+	/// ends here. In "label##id" text only the label is translated, so the ImGui id stays the same in every language.
+	/// Text without a translation comes back unchanged, so passing text through more than once is harmless.
+	/// </summary>
+	internal static string Fallback(string text)
+	{
 		if (Localize is { } localize)
 		{
 			var own = localize(text);
@@ -98,7 +120,7 @@ public static partial class M3Fork
 
 	private static Dictionary<string, string>? BuiltInStrings()
 	{
-		var language = Language ?? (M3.IsInitialized ? M3.PluginInterface.UiLanguage : null);
+		var language = Language ?? M3Localization.LoadedCode ?? (M3.IsInitialized ? M3.PluginInterface.UiLanguage : null);
 		return language != null && language.StartsWith("ko", StringComparison.OrdinalIgnoreCase) ? Korean : null;
 	}
 
@@ -132,6 +154,9 @@ public static partial class M3Fork
 		["Remove {0}"] = "{0} 빼기",
 		["{0} selected"] = "{0}개 선택됨",
 
+		// Language choice (M3Localization.LanguageLabels)
+		["Same as Dalamud"] = "Dalamud와 같게",
+
 		// Buttons, copy and reset
 		["Hold to confirm"] = "길게 눌러 확인",
 		["Copy"] = "복사",
@@ -141,8 +166,8 @@ public static partial class M3Fork
 		["Reset to default"] = "기본값으로 되돌리기",
 
 		// Colours
-		["Pick any colour"] = "원하는 색 직접 고르기",
-		["Your own colour. Click to change it."] = "직접 고른 색입니다. 눌러서 바꿉니다.",
+		["Pick any color"] = "원하는 색 직접 고르기",
+		["Your own color. Click to change it."] = "직접 고른 색입니다. 눌러서 바꿉니다.",
 		["Ocean"] = "바다",
 		["Teal"] = "청록",
 		["Forest"] = "숲",
@@ -184,6 +209,7 @@ public static partial class M3Fork
 
 		// Required plugins
 		["Plugin missing"] = "플러그인 없음",
+		["No plugins"] = "필요한 플러그인 없음",
 		["{0} plugins"] = "플러그인 {0}개",
 		["Needs one of these plugins, and one is ready:"] = "이 중 플러그인 하나가 필요하며, 하나가 준비되어 있습니다:",
 		["Needs one of these plugins installed and enabled:"] = "이 중 플러그인 하나를 설치하고 켜야 합니다:",

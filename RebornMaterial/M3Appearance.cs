@@ -1,7 +1,11 @@
+using Dalamud.Interface.Utility.Raii;
+
 namespace RebornMaterial;
 
 public static class M3Appearance
 {
+	private static string? _subtitlePlugin;
+	private static string _subtitleText = string.Empty;
 	public const string PageId = "appearance";
 	public const string PageLabel = "Appearance";
 	public const string PageSection = "Settings";
@@ -47,7 +51,7 @@ public static class M3Appearance
 	{
 		var presets = new List<M3ColorChoice>(StandardPresets.Length + 1)
 		{
-			new(string.Format(M3Fork.T("{0} (default)"), M3Fork.T(defaultColorName)), defaultColor with { W = 1f }),
+			new(string.Format(M3Localization.T("{0} (default)"), M3Fork.T(defaultColorName)), defaultColor with { W = 1f }),
 		};
 
 		foreach (var preset in StandardPresets)
@@ -68,7 +72,10 @@ public static class M3Appearance
 		settings.UiPaddingScale = Clamp(settings.UiPaddingScale, MinPaddingScale, MaxPaddingScale);
 		settings.UiMotionScale = Clamp(settings.UiMotionScale, MinMotionScale, MaxMotionScale);
 		settings.UiTextContrast = float.IsFinite(settings.UiTextContrast) ? Math.Clamp(settings.UiTextContrast, M3.MinTextContrast, M3.MaxTextContrast) : 0f;
-		settings.UiAccentColor = settings.UiAccentColor with { W = 1f };
+		var accent = settings.UiAccentColor;
+		settings.UiAccentColor = float.IsFinite(accent.X) && float.IsFinite(accent.Y) && float.IsFinite(accent.Z)
+			? new Vector4(Math.Clamp(accent.X, 0f, 1f), Math.Clamp(accent.Y, 0f, 1f), Math.Clamp(accent.Z, 0f, 1f), 1f)
+			: M3.DefaultSeed;
 	}
 
 	public static float? NormalizeOpacity(float? opacity)
@@ -95,9 +102,15 @@ public static class M3Appearance
 
 	public static bool ThemeCard(string pluginName, ReadOnlySpan<M3ColorChoice> presets)
 	{
+		if (_subtitlePlugin != pluginName)
+		{
+			_subtitlePlugin = pluginName;
+			_subtitleText = $"Applies to every {pluginName} window.";
+		}
+
 		var settings = M3.Settings;
 		var changed = false;
-		using (M3Card.Begin("appearance_theme", "Theme", FontAwesomeIcon.Palette, subtitle: string.Format(M3Fork.T("Applies to every {0} window."), pluginName)))
+		using (M3Card.Begin("appearance_theme", "Theme", FontAwesomeIcon.Palette, subtitle: string.Format(M3Localization.T("Applies to every {0} window."), pluginName)))
 		{
 			var accent = settings.UiAccentColor;
 			if (M3Widgets.RowColorChoices("Accent color", ref accent, presets,
@@ -139,7 +152,7 @@ public static class M3Appearance
 				changed = true;
 			}
 
-			var reducedMotion = M3.PluginInterface.UiBuilder.ShouldUseReducedMotion;
+			var reducedMotion = M3.IsInitialized && M3.PluginInterface.UiBuilder.ShouldUseReducedMotion;
 			var motion = settings.UiMotionScale * 100f;
 			if (M3Widgets.RowDragFloat("Animation length", ref motion, MinMotionScale * 100f, MaxMotionScale * 100f, "%.0f%%",
 				reducedMotion
@@ -206,15 +219,32 @@ public static class M3Appearance
 				changed = true;
 			}
 
-			var overrides = window.IsPinned || window.IsClickthrough || window.IsTopMost || window.BgAlpha.HasValue || window.WindowOpacity.HasValue || window.BackgroundBlur.HasValue;
+			var overrides = (window.AllowPinning && window.IsPinned)
+				|| (window.AllowClickthrough && window.IsClickthrough)
+				|| window.IsTopMost
+				|| window.BgAlpha.HasValue
+				|| window.WindowOpacity.HasValue
+				|| (window.AllowBackgroundBlur && window.BackgroundBlur.HasValue);
 			if (M3Widgets.Button("##appearance_reset_window", "Reset window", M3ButtonStyle.Text, FontAwesomeIcon.Undo, enabled: overrides))
 			{
-				window.IsPinned = false;
-				window.IsClickthrough = false;
+				if (window.AllowPinning)
+				{
+					window.IsPinned = false;
+				}
+
+				if (window.AllowClickthrough)
+				{
+					window.IsClickthrough = false;
+				}
+
 				window.IsTopMost = false;
 				window.BgAlpha = null;
 				window.WindowOpacity = null;
-				window.BackgroundBlur = null;
+				if (window.AllowBackgroundBlur)
+				{
+					window.BackgroundBlur = null;
+				}
+
 				changed = true;
 			}
 		}
@@ -230,13 +260,26 @@ public static class M3Appearance
 			changed |= PinAndClickthrough(window, "Locks the window in place.", "Lets clicks pass through the window. Turn this off here to use the window again.");
 			changed |= OpacityRow(window, id);
 
-			var overrides = window.IsPinned || window.IsClickthrough || window.WindowOpacity.HasValue;
-			if (M3Widgets.Button($"##{id}_reset", "Reset window", M3ButtonStyle.Text, FontAwesomeIcon.Undo, enabled: overrides))
+			var overrides = (window.AllowPinning && window.IsPinned)
+				|| (window.AllowClickthrough && window.IsClickthrough)
+				|| window.WindowOpacity.HasValue;
+			using (ImRaii.PushId(id))
 			{
-				window.IsPinned = false;
-				window.IsClickthrough = false;
-				window.WindowOpacity = null;
-				changed = true;
+				if (M3Widgets.Button("##reset", "Reset window", M3ButtonStyle.Text, FontAwesomeIcon.Undo, enabled: overrides))
+				{
+					if (window.AllowPinning)
+					{
+						window.IsPinned = false;
+					}
+
+					if (window.AllowClickthrough)
+					{
+						window.IsClickthrough = false;
+					}
+
+					window.WindowOpacity = null;
+					changed = true;
+				}
 			}
 		}
 
@@ -246,18 +289,21 @@ public static class M3Appearance
 	private static bool PinAndClickthrough(M3Window window, string pinSupporting, string clickthroughSupporting)
 	{
 		var changed = false;
-		var pinned = window.IsPinned;
-		if (window.AllowPinning && M3Widgets.RowSwitch($"Pin window##{window.WindowName}_pin", ref pinned, pinSupporting))
+		using (ImRaii.PushId(window.WindowName))
 		{
-			window.IsPinned = pinned;
-			changed = true;
-		}
+			var pinned = window.IsPinned;
+			if (window.AllowPinning && M3Widgets.RowSwitch("Pin window##pin", ref pinned, pinSupporting))
+			{
+				window.IsPinned = pinned;
+				changed = true;
+			}
 
-		var clickthrough = window.IsClickthrough;
-		if (window.AllowClickthrough && M3Widgets.RowSwitch($"Clickthrough##{window.WindowName}_clickthrough", ref clickthrough, clickthroughSupporting))
-		{
-			window.IsClickthrough = clickthrough;
-			changed = true;
+			var clickthrough = window.IsClickthrough;
+			if (window.AllowClickthrough && M3Widgets.RowSwitch("Clickthrough##clickthrough", ref clickthrough, clickthroughSupporting))
+			{
+				window.IsClickthrough = clickthrough;
+				changed = true;
+			}
 		}
 
 		return changed;
@@ -266,10 +312,13 @@ public static class M3Appearance
 	private static bool OpacityRow(M3Window window, string id)
 	{
 		var opacity = (window.WindowOpacity ?? 1f) * 100f;
-		if (!M3Widgets.RowDragFloat($"Window opacity##{id}_opacity", ref opacity, MinWindowOpacity * 100f, 100f, "%.0f%%",
-			"Fades the window and its controls. Text stays solid so it remains readable.", step: WindowStepPercent))
+		using (ImRaii.PushId(id))
 		{
-			return false;
+			if (!M3Widgets.RowDragFloat("Window opacity##opacity", ref opacity, MinWindowOpacity * 100f, 100f, "%.0f%%",
+				"Fades the window and its controls. Text stays solid so it remains readable.", step: WindowStepPercent))
+			{
+				return false;
+			}
 		}
 
 		window.WindowOpacity = NormalizeOpacity(MathF.Round(opacity) / 100f);

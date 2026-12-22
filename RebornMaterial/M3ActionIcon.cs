@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility.Raii;
@@ -8,6 +9,18 @@ public readonly record struct M3Cooldown(bool IsCoolingDown, float RecastTime, f
 
 public static class M3ActionIcon
 {
+	private static readonly string[] CooldownLabels = CreateCooldownLabels();
+
+	private static string[] CreateCooldownLabels()
+	{
+		var labels = new string[301];
+		for (var i = 0; i < labels.Length; i++)
+		{
+			labels[i] = i.ToString(CultureInfo.InvariantCulture);
+		}
+
+		return labels;
+	}
 	public static float Rounding(float size)
 	{
 		return MathF.Min(M3.ShapeSmall, size * 0.18f);
@@ -22,7 +35,7 @@ public static class M3ActionIcon
 	{
 		var s = M3.Scheme;
 
-		size = MathF.Max(size, 1f);
+		size = float.IsFinite(size) ? MathF.Max(size, 1f) : 1f;
 		var extent = new Vector2(size, size);
 
 		bool pressed;
@@ -107,8 +120,8 @@ public static class M3ActionIcon
 
 		if (cooldown.IsCoolingDown)
 		{
-			var recast = cooldown.RecastTime;
-			var rawElapsed = MathF.Max(0f, cooldown.Elapsed);
+			var recast = float.IsFinite(cooldown.RecastTime) ? cooldown.RecastTime : 0f;
+			var rawElapsed = float.IsFinite(cooldown.Elapsed) ? MathF.Max(0f, cooldown.Elapsed) : 0f;
 			var elapsed = recast <= 0f ? 0f
 				: cooldown.MaxCharges > 1 ? rawElapsed % recast
 				: Math.Clamp(rawElapsed, 0f, recast);
@@ -124,7 +137,8 @@ public static class M3ActionIcon
 				M3Draw.Arc(drawList, center, radius, 0f, elapsed / recast, s.Primary, thickness);
 			}
 
-			var text = recast <= 0f ? "0" : Math.Max(1, (int)MathF.Ceiling(recast - elapsed)).ToString();
+			var remaining = recast <= 0f ? 0 : Math.Max(1, (int)MathF.Ceiling(recast - elapsed));
+			var text = remaining < CooldownLabels.Length ? CooldownLabels[remaining] : remaining.ToString(CultureInfo.InvariantCulture);
 			var textSize = ImGui.CalcTextSize(text);
 			var textPosition = center - (textSize * 0.5f);
 			drawList.AddText(textPosition + (new Vector2(1f, 1f) * scale), M3.TextU32(s.Scrim, 0.8f), text);

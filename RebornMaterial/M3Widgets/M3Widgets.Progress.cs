@@ -4,7 +4,9 @@ public static partial class M3Widgets
 {
 	private static Vector2 BarSize(Vector2 size)
 	{
-		return size.X > 0f ? size : size with { X = MathF.Max(1f, ImGui.GetContentRegionAvail().X) };
+		var x = float.IsFinite(size.X) && size.X > 0f ? size.X : MathF.Max(1f, ImGui.GetContentRegionAvail().X);
+		var y = float.IsFinite(size.Y) ? MathF.Max(1f, size.Y) : 4f * M3.Scale;
+		return new Vector2(x, y);
 	}
 
 	public static void LinearProgress(Vector2 size, float fraction, float? marker = null, Vector4? markerColor = null)
@@ -83,6 +85,10 @@ public static partial class M3Widgets
 
 		var period = 2.0 * M3.MotionScale;
 		var t = (float)(ImGui.GetTime() % period / period);
+		if (t < 0f)
+		{
+			t += 1f;
+		}
 		Span<Vector2> segments =
 		[
 			new(Ease((t - 0.20f) / 0.60f), Ease(t / 0.55f)),
@@ -123,6 +129,8 @@ public static partial class M3Widgets
 	{
 		var s = M3.Scheme;
 		var scale = M3.Scale;
+		diameter = float.IsFinite(diameter) ? MathF.Max(1f, diameter) : 1f;
+		thickness = float.IsFinite(thickness) ? MathF.Max(0.5f, thickness) : 4f;
 		var size = Vector2.One * diameter;
 
 		ImGui.Dummy(size);

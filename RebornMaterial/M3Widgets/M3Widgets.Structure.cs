@@ -17,11 +17,11 @@ public static partial class M3Widgets
 	{
 		var scale = M3.Scale;
 		var pad = verticalPadding * scale;
-		ImGui.Dummy(new Vector2(0f, pad));
 		var width = MathF.Max(1f, ImGui.GetContentRegionAvail().X);
 		var origin = ImGui.GetCursorScreenPos();
-		ImGui.GetWindowDrawList().AddLine(origin, origin + new Vector2(width, 0f), M3.U32(M3.Scheme.OutlineVariant, 0.7f), 1f * scale);
-		ImGui.Dummy(new Vector2(width, pad));
+		ImGui.Dummy(new Vector2(width, pad * 2f));
+		var lineY = origin.Y + pad;
+		ImGui.GetWindowDrawList().AddLine(new Vector2(origin.X, lineY), new Vector2(origin.X + width, lineY), M3.U32(M3.Scheme.OutlineVariant, 0.7f), 1f * scale);
 	}
 
 	public static void SectionLabel(string text, Vector4? accent = null)
@@ -103,7 +103,8 @@ public static partial class M3Widgets
 		var width = MathF.Max(64f * scale, ImGui.GetContentRegionAvail().X);
 
 		var hasIcon = icon != FontAwesomeIcon.None;
-		var iconWidth = hasIcon ? M3Draw.MeasureIcon(icon).X + (12f * scale) : 0f;
+		var iconSize = hasIcon ? M3Draw.MeasureIcon(icon) : Vector2.Zero;
+		var iconWidth = hasIcon ? iconSize.X + (12f * scale) : 0f;
 		var actionWidth = string.IsNullOrEmpty(actionLabel) ? 0f : ButtonWidth(FontAwesomeIcon.None, actionLabel) + (12f * scale);
 		var textWidth = MathF.Max(32f * scale, width - (padding.X * 2f) - iconWidth - actionWidth);
 		var textSize = ImGui.CalcTextSize(message, false, textWidth);
@@ -122,7 +123,6 @@ public static partial class M3Widgets
 		var textTop = min.Y + ((height - textSize.Y) * 0.5f);
 		if (hasIcon)
 		{
-			var iconSize = M3Draw.MeasureIcon(icon);
 			var iconY = textSize.Y <= ImGui.GetTextLineHeight() * 1.5f
 				? min.Y + ((height - iconSize.Y) * 0.5f)
 				: textTop + (ImGui.GetTextLineHeight() * 0.1f);

@@ -51,16 +51,23 @@ public static class M3Snackbar
 		{
 			_queue.Clear();
 			_current = null;
+			_age = 0f;
+			_remaining = 0f;
+			_lastFrame = -1;
 			_hovered = false;
 			_hostClosed = false;
+			_hostClosedAt = 0;
 		}
 	}
 
 	internal static void HostClosed()
 	{
-		_hostClosed = true;
-		_hostClosedAt = Environment.TickCount64;
-		_hovered = false;
+		lock (_lock)
+		{
+			_hostClosed = true;
+			_hostClosedAt = Environment.TickCount64;
+			_hovered = false;
+		}
 	}
 
 	private static void DropQueuedBefore(long time)
@@ -85,13 +92,24 @@ public static class M3Snackbar
 
 	public static void Draw(Vector2 areaMin, Vector2 areaMax)
 	{
-		if (_hostClosed)
+		bool shouldDrop = false;
+		long dropTime = 0;
+		lock (_lock)
 		{
-			_hostClosed = false;
-			if (Environment.TickCount64 - _hostClosedAt > HandOverMilliseconds)
+			if (_hostClosed)
 			{
-				DropQueuedBefore(_hostClosedAt);
+				_hostClosed = false;
+				if (Environment.TickCount64 - _hostClosedAt > HandOverMilliseconds)
+				{
+					shouldDrop = true;
+					dropTime = _hostClosedAt;
+				}
 			}
+		}
+
+		if (shouldDrop)
+		{
+			DropQueuedBefore(dropTime);
 		}
 
 		Entry? entry;
@@ -115,7 +133,8 @@ public static class M3Snackbar
 		if (frame != _lastFrame)
 		{
 			_lastFrame = frame;
-			var delta = ImGui.GetIO().DeltaTime;
+			var rawDelta = ImGui.GetIO().DeltaTime;
+			var delta = float.IsFinite(rawDelta) && rawDelta > 0f ? MathF.Min(rawDelta, 0.1f) : 0f;
 			_age += delta;
 
 			if (!_hovered || _remaining <= 0f)
@@ -181,45 +200,55 @@ public static class M3Snackbar
 
 		_hovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
 
-		using var fade = ImRaii.PushStyle(ImGuiStyleVar.Alpha, alpha);
-		var drawList = ImGui.GetWindowDrawList();
-
-		M3Draw.Elevation(drawList, min, max, M3.ShapeExtraSmall, 3);
-		drawList.AddRectFilled(min, max, M3.U32(s.InverseSurface), M3.ShapeExtraSmall);
-		if (icon != FontAwesomeIcon.None)
+		var previousOpacity = M3.SwapWindowOpacity(1f);
+		try
 		{
-			M3Draw.IconCentered(drawList, icon, new Vector2(min.X + padding, min.Y), new Vector2(min.X + padding + leading - (12f * scale), max.Y),
-				M3.SeverityContainer(entry.Severity));
-		}
+			using var fade = ImRaii.PushStyle(ImGuiStyleVar.Alpha, alpha);
+			var drawList = ImGui.GetWindowDrawList();
 
-		_ = M3Draw.WrappedText(entry.Message, new Vector2(min.X + padding + leading, min.Y + ((height - textSize.Y) * 0.5f)), textWrap, s.InverseOnSurface);
-
-		var dismiss = false;
-		var cursorX = max.X - (4f * scale) - closeWidth;
-		if (hasAction)
-		{
-			cursorX -= actionWidth;
-			ImGui.SetCursorScreenPos(new Vector2(cursorX, min.Y + ((height - M3Widgets.ButtonHeight) * 0.5f)));
-
-			if (ActionButton(entry.ActionLabel!, actionWidth) && _remaining > 0f)
+			M3Draw.Elevation(drawList, min, max, M3.ShapeExtraSmall, 3);
+			drawList.AddRectFilled(min, max, M3.U32(s.InverseSurface), M3.ShapeExtraSmall);
+			if (icon != FontAwesomeIcon.None)
 			{
-				entry.OnAction?.Invoke();
+				M3Draw.IconCentered(drawList, icon, new Vector2(min.X + padding, min.Y), new Vector2(min.X + padding + leading - (12f * scale), max.Y),
+					M3.SeverityContainer(entry.Severity));
+			}
+
+			_ = M3Draw.WrappedText(entry.Message, new Vector2(min.X + padding + leading, min.Y + ((height - textSize.Y) * 0.5f)), textWrap, s.InverseOnSurface);
+
+			var dismiss = false;
+			var cursorX = max.X - (4f * scale) - closeWidth;
+			if (hasAction)
+			{
+				cursorX -= actionWidth;
+				ImGui.SetCursorScreenPos(new Vector2(cursorX, min.Y + ((height - M3Widgets.ButtonHeight) * 0.5f)));
+
+				if (ActionButton(entry.ActionLabel!, actionWidth) && _remaining > 0f)
+				{
+					dismiss = true;
+					_remaining = MathF.Min(_remaining, 0f);
+					_hovered = false;
+					entry.OnAction?.Invoke();
+				}
+
+				cursorX += actionWidth;
+			}
+
+			ImGui.SetCursorScreenPos(new Vector2(cursorX, min.Y + ((height - closeWidth) * 0.5f)));
+			if (M3Widgets.IconButton("##m3_snackbar_close", FontAwesomeIcon.Times, null, tint: s.InverseOnSurface))
+			{
 				dismiss = true;
 			}
 
-			cursorX += actionWidth;
+			if (dismiss)
+			{
+				_remaining = MathF.Min(_remaining, 0f);
+				_hovered = false;
+			}
 		}
-
-		ImGui.SetCursorScreenPos(new Vector2(cursorX, min.Y + ((height - closeWidth) * 0.5f)));
-		if (M3Widgets.IconButton("##m3_snackbar_close", FontAwesomeIcon.Times, null, tint: s.InverseOnSurface))
+		finally
 		{
-			dismiss = true;
-		}
-
-		if (dismiss)
-		{
-			_remaining = MathF.Min(_remaining, 0f);
-			_hovered = false;
+			_ = M3.SwapWindowOpacity(previousOpacity);
 		}
 	}
 

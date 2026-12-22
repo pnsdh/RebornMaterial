@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dalamud.Interface.Utility.Raii;
 
 namespace RebornMaterial;
@@ -44,10 +45,13 @@ public static partial class M3Widgets
 		ImGui.SetNextItemWidth(fieldWidth);
 
 		bool changed;
+		text ??= string.Empty;
+		var hasHiddenId = id.StartsWith("##", StringComparison.Ordinal);
+		using (ImRaii.PushId(id, !hasHiddenId))
 		using (ImRaii.Disabled(!enabled))
 		using (PushClearFrame())
 		{
-			changed = ImGui.InputTextWithHint(id, hint, ref text, maxLength, ImGuiInputTextFlags.AutoSelectAll);
+			changed = ImGui.InputTextWithHint(hasHiddenId ? id : "##input", hint, ref text, Math.Max(1, maxLength), ImGuiInputTextFlags.AutoSelectAll);
 		}
 
 		var focused = ImGui.IsItemActive();
@@ -142,11 +146,12 @@ public static partial class M3Widgets
 			flags &= ~ImGuiInputTextFlags.Password;
 		}
 
+		var errorIconSize = error ? M3Draw.MeasureIcon(FontAwesomeIcon.ExclamationCircle) : Vector2.Zero;
 		var actionSize = 26f * scale;
 		var showClear = options.Clearable && !string.IsNullOrEmpty(text);
 		var trailingIcon = options.Password ? (revealed ? FontAwesomeIcon.EyeSlash : FontAwesomeIcon.Eye) : options.TrailingIcon;
 		var actions = (showClear ? 1 : 0) + (trailingIcon != FontAwesomeIcon.None ? 1 : 0);
-		var trailingWidth = (error ? M3Draw.MeasureIcon(FontAwesomeIcon.ExclamationCircle).X + (12f * scale) : 0f) + (actions * (actionSize + (4f * scale)));
+		var trailingWidth = (error ? errorIconSize.X + (12f * scale) : 0f) + (actions * (actionSize + (4f * scale)));
 		var textRight = max.X - paddingX - trailingWidth;
 
 		var prefixWidth = string.IsNullOrEmpty(options.Prefix) ? 0f : ImGui.CalcTextSize(options.Prefix).X + (4f * scale);
@@ -155,15 +160,19 @@ public static partial class M3Widgets
 		textLeft += prefixWidth;
 		textRight -= suffixWidth;
 
+		text ??= string.Empty;
+		var maxLen = Math.Max(1, maxLength);
 		var inputLeft = textLeft - framePadding;
 		ImGui.SetCursorScreenPos(new Vector2(inputLeft, min.Y + ((height - ImGui.GetFrameHeight()) * 0.5f)));
 		ImGui.SetNextItemWidth(MathF.Max(24f * scale, textRight + framePadding - inputLeft));
 
 		bool changed;
+		var hasHiddenId = id.StartsWith("##", StringComparison.Ordinal);
+		using (ImRaii.PushId(id, !hasHiddenId))
 		using (ImRaii.Disabled(!enabled))
 		using (PushClearFrame())
 		{
-			changed = ImGui.InputText(id, ref text, maxLength, flags);
+			changed = ImGui.InputText(hasHiddenId ? id : "##input", ref text, maxLen, flags);
 		}
 
 		var focused = ImGui.IsItemActive();
@@ -192,7 +201,7 @@ public static partial class M3Widgets
 
 		if (hasLabel)
 		{
-			var restingPosition = new Vector2(textLeft, min.Y + ((height - bodyFontSize) * 0.5f));
+			var restingPosition = new Vector2(prefixLeft, min.Y + ((height - bodyFontSize) * 0.5f));
 			var floatingPosition = new Vector2(floatingX, min.Y - (smallFontSize * 0.5f));
 			var labelPos = Vector2.Lerp(restingPosition, floatingPosition, floating);
 			var currentFontSize = float.Lerp(bodyFontSize, smallFontSize, floating);
@@ -219,10 +228,9 @@ public static partial class M3Widgets
 		var actionX = max.X - paddingX + (8f * scale);
 		if (error)
 		{
-			var iconSize = M3Draw.MeasureIcon(FontAwesomeIcon.ExclamationCircle);
-			actionX -= iconSize.X + (8f * scale);
+			actionX -= errorIconSize.X + (8f * scale);
 			M3Draw.Icon(drawList, FontAwesomeIcon.ExclamationCircle,
-				new Vector2(actionX, min.Y + ((height - iconSize.Y) * 0.5f)), M3.Alpha(s.Error, dim));
+				new Vector2(actionX, min.Y + ((height - errorIconSize.Y) * 0.5f)), M3.Alpha(s.Error, dim));
 			actionX -= 4f * scale;
 		}
 
@@ -259,23 +267,9 @@ public static partial class M3Widgets
 		}
 
 		var bottom = max.Y;
-		var counter = options.ShowCounter ? $"{text.Length}/{maxLength}" : null;
-		if (!string.IsNullOrEmpty(supporting) || counter != null)
+		if (!string.IsNullOrEmpty(supporting) || options.ShowCounter)
 		{
-			using var font = ImRaii.PushFont(M3.LabelSmall);
-			var supportColor = error ? M3.Alpha(s.Error, dim) : M3.Alpha(s.OnSurfaceVariant, 0.9f * dim);
-			var counterWidth = counter == null ? 0f : ImGui.CalcTextSize(counter).X + (16f * scale);
-			if (counter != null)
-			{
-				drawList.AddText(new Vector2(max.X - paddingX - (counterWidth - (16f * scale)), max.Y + (4f * scale)), M3.TextU32(supportColor), counter);
-				bottom = MathF.Max(bottom, max.Y + (4f * scale) + ImGui.GetTextLineHeight());
-			}
-
-			if (!string.IsNullOrEmpty(supporting))
-			{
-				bottom = MathF.Max(bottom, M3Draw.WrappedText(supporting, new Vector2(min.X + paddingX, max.Y + (4f * scale)),
-					MathF.Max(32f * scale, width - (paddingX * 2f) - counterWidth), supportColor));
-			}
+			bottom = DrawFieldFooter(drawList, min, max, width, paddingX, scale, supporting, options.ShowCounter, text.Length, maxLen, error, dim, s);
 		}
 
 		ImGui.SetCursorScreenPos(origin);
@@ -315,12 +309,16 @@ public static partial class M3Widgets
 		var hovered = effectivelyEnabled && M3Draw.MouseOver(min, max);
 		var dim = enabled ? 1f : M3.DisabledContent;
 
+		text ??= string.Empty;
+		var maxLen = Math.Max(1, maxLength);
 		ImGui.SetCursorScreenPos(new Vector2(min.X + paddingX - ImGui.GetStyle().FramePadding.X, min.Y + (10f * scale)));
 		bool changed;
+		var hasHiddenId = id.StartsWith("##", StringComparison.Ordinal);
+		using (ImRaii.PushId(id, !hasHiddenId))
 		using (ImRaii.Disabled(!enabled))
 		using (PushClearFrame())
 		{
-			changed = ImGui.InputTextMultiline(id, ref text, Math.Max(1, maxLength),
+			changed = ImGui.InputTextMultiline(hasHiddenId ? id : "##input", ref text, maxLen,
 				new Vector2(MathF.Max(24f * scale, width - (paddingX * 2f) + (ImGui.GetStyle().FramePadding.X * 2f)), MathF.Max(8f * scale, height - (16f * scale))));
 		}
 
@@ -332,44 +330,70 @@ public static partial class M3Widgets
 
 		var accent = M3.Alpha(error ? s.Error : focused ? s.Primary : hovered ? s.OnSurface : s.Outline, dim);
 		var rounding = M3.ShapeExtraSmall;
+		var notchStart = MathF.Max(min.X + rounding, min.X + paddingX - (4f * scale));
+		var maxNotchEnd = max.X - rounding;
 		var labelWidth = 0f;
+		var shownLabel = string.Empty;
 		if (hasLabel)
 		{
 			using var font = ImRaii.PushFont(M3.LabelSmall);
-			labelWidth = ImGui.CalcTextSize(label).X;
+			var maxLabelWidth = MathF.Max(8f * scale, maxNotchEnd - (min.X + paddingX) - (4f * scale));
+			shownLabel = M3Navigation.Truncate(label, maxLabelWidth);
+			labelWidth = ImGui.CalcTextSize(shownLabel).X;
+			OutlineWithNotch(drawList, min, max, rounding, notchStart, notchStart + labelWidth + (8f * scale), M3.U32(accent), (focused || error ? 2f : 1f) * scale);
+			drawList.AddText(new Vector2(min.X + paddingX, min.Y - (smallFontSize * 0.5f)), M3.TextU32(error ? s.Error : focused ? s.Primary : s.OnSurfaceVariant, dim), shownLabel);
 		}
-
-		var notchStart = min.X + paddingX - (4f * scale);
-		OutlineWithNotch(drawList, min, max, rounding, notchStart, hasLabel ? notchStart + labelWidth + (8f * scale) : notchStart, M3.U32(accent), (focused || error ? 2f : 1f) * scale);
-		if (hasLabel)
+		else
 		{
-			using var font = ImRaii.PushFont(M3.LabelSmall);
-			drawList.AddText(new Vector2(min.X + paddingX, min.Y - (smallFontSize * 0.5f)), M3.TextU32(error ? s.Error : focused ? s.Primary : s.OnSurfaceVariant, dim), label);
+			OutlineWithNotch(drawList, min, max, rounding, notchStart, notchStart, M3.U32(accent), (focused || error ? 2f : 1f) * scale);
 		}
 
 		var bottom = max.Y;
-		var counter = showCounter ? $"{text.Length}/{maxLength}" : null;
-		if (!string.IsNullOrEmpty(supporting) || counter != null)
+		if (!string.IsNullOrEmpty(supporting) || showCounter)
 		{
-			using var font = ImRaii.PushFont(M3.LabelSmall);
-			var supportColor = error ? M3.Alpha(s.Error, dim) : M3.Alpha(s.OnSurfaceVariant, 0.9f * dim);
-			var counterWidth = counter == null ? 0f : ImGui.CalcTextSize(counter).X + (16f * scale);
-			if (counter != null)
-			{
-				drawList.AddText(new Vector2(max.X - paddingX - (counterWidth - (16f * scale)), max.Y + (4f * scale)), M3.TextU32(supportColor), counter);
-				bottom = MathF.Max(bottom, max.Y + (4f * scale) + ImGui.GetTextLineHeight());
-			}
-
-			if (!string.IsNullOrEmpty(supporting))
-			{
-				bottom = MathF.Max(bottom, M3Draw.WrappedText(supporting, new Vector2(min.X + paddingX, max.Y + (4f * scale)),
-					MathF.Max(32f * scale, width - (paddingX * 2f) - counterWidth), supportColor));
-			}
+			bottom = DrawFieldFooter(drawList, min, max, width, paddingX, scale, supporting, showCounter, text.Length, maxLen, error, dim, s);
 		}
 
 		ImGui.SetCursorScreenPos(origin);
 		ImGui.Dummy(new Vector2(width, bottom - origin.Y));
 		return changed;
+	}
+
+	private static float DrawFieldFooter(ImDrawListPtr drawList, Vector2 min, Vector2 max, float width, float paddingX, float scale, string? supporting, bool showCounter, int length, int maxLength, bool error, float dim, M3Scheme s)
+	{
+		var bottom = max.Y;
+		var supportColor = error ? M3.Alpha(s.Error, dim) : M3.Alpha(s.OnSurfaceVariant, dim);
+		var counterWidth = 0f;
+		if (showCounter)
+		{
+			Span<char> counterBuffer = stackalloc char[32];
+			var written = 0;
+			if (length.TryFormat(counterBuffer, out var lenDigits, provider: CultureInfo.InvariantCulture)
+				&& lenDigits + 1 < counterBuffer.Length)
+			{
+				counterBuffer[lenDigits] = '/';
+				if (maxLength.TryFormat(counterBuffer[(lenDigits + 1)..], out var maxDigits, provider: CultureInfo.InvariantCulture))
+				{
+					written = lenDigits + 1 + maxDigits;
+				}
+			}
+
+			var counterSpan = counterBuffer[..written];
+			using var font = ImRaii.PushFont(M3.LabelSmall);
+			var measured = ImGui.CalcTextSize(counterSpan).X;
+			counterWidth = measured + (16f * scale);
+			drawList.AddText(new Vector2(max.X - paddingX - measured, max.Y + (4f * scale)), M3.TextU32(supportColor), counterSpan);
+			bottom = MathF.Max(bottom, max.Y + (4f * scale) + ImGui.GetTextLineHeight());
+		}
+
+		if (!string.IsNullOrEmpty(supporting))
+		{
+			using var font = ImRaii.PushFont(M3.SupportingFont);
+			bottom = MathF.Max(bottom, M3Draw.WrappedText(supporting, new Vector2(min.X + paddingX, max.Y + (4f * scale)),
+				MathF.Max(32f * scale, width - (paddingX * 2f) - counterWidth), supportColor));
+		}
+
+		return bottom;
 	}
 
 	private static void OutlineWithNotch(ImDrawListPtr drawList, Vector2 min, Vector2 max, float rounding, float notchStart, float notchEnd, uint color, float thickness)

@@ -7,3 +7,24 @@ search results
 Ctrl+
 Shift+
 Alt+
+# Language names and codes in M3Localization
+English
+Français
+Deutsch
+zh
+zh-cn
+zh-tw
+zh-hans
+zh-hant
+zh-Hans
+zh-Hant
+tw
+ja
+ko
+fr
+de
+{resourcePrefix}{code}.json
+# Built by upstream, not shown: the fork shows a wrapped string instead
+Applies to every {pluginName} window.
+Remove {label}
+{i} plugins

@@ -17,9 +17,9 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 	private static int _polledButtons;
 	private static long _polledAt;
 
-	private bool _movement;
-	private bool _camera;
-	private bool _buttons;
+	private volatile bool _movement;
+	private volatile bool _camera;
+	private volatile bool _buttons;
 
 	[StructLayout(LayoutKind.Explicit, Size = 0x18)]
 	private struct PlayerMoveControllerFlyInput
@@ -58,7 +58,7 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 	[Signature("E8 ?? ?? ?? ?? 83 F8 01 74 5F", DetourName = nameof(CameraControlTypeDetour))]
 	private readonly Hook<CameraControlTypeDelegate>? _cameraHook = null;
 
-	private Hook<PadPollDelegate>? _padHook;
+	private volatile Hook<PadPollDelegate>? _padHook;
 
 	public static bool IsEnabled { get; private set; }
 
@@ -128,14 +128,14 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 
 	internal static void Tick()
 	{
-		var instance = _instance;
+		var instance = Volatile.Read(ref _instance);
 		if (instance == null || !instance._buttons || instance._padHook != null)
 		{
 			return;
 		}
 
 		var now = Environment.TickCount64;
-		if (now - _lastPadRetryAt < PadRetryMilliseconds)
+		if (now - Volatile.Read(ref _lastPadRetryAt) < PadRetryMilliseconds)
 		{
 			return;
 		}
@@ -148,7 +148,7 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 				return;
 			}
 
-			_lastPadRetryAt = now;
+			Volatile.Write(ref _lastPadRetryAt, now);
 			try
 			{
 				instance.EnsurePadHook();
@@ -202,6 +202,10 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 		{
 			EnsurePadHook();
 		}
+		else
+		{
+			Volatile.Write(ref _polledAt, 0);
+		}
 
 		Toggle(_padHook, _buttons);
 		return (_movement && (_walkHook != null || _flyHook != null))
@@ -240,36 +244,63 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 		}
 
 		var vtable = *(nint**)manager->PadDevice;
+		if (vtable == null || vtable[2] == 0)
+		{
+			return;
+		}
+
 		_padHook = M3Services.GameInterop.HookFromAddress<PadPollDelegate>(vtable[2], PadPollDetour);
 	}
 
 	private void DisposeHooks()
 	{
-		_walkHook?.Dispose();
-		_flyHook?.Dispose();
-		_cameraHook?.Dispose();
-		_padHook?.Dispose();
+		var walk = _walkHook;
+		var fly = _flyHook;
+		var camera = _cameraHook;
+		var pad = _padHook;
 		_padHook = null;
+
+		walk?.Disable();
+		fly?.Disable();
+		camera?.Disable();
+		pad?.Disable();
+
+		walk?.Dispose();
+		fly?.Dispose();
+		camera?.Dispose();
+		pad?.Dispose();
 	}
 
 	private void WalkDetour(void* self, float* sumLeft, float* sumForward, float* sumTurnLeft, byte* haveBackwardOrStrafe, byte* a6, byte additive)
 	{
-		_walkHook!.Original(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, additive);
+		var hook = _walkHook;
+		if (hook == null)
+		{
+			return;
+		}
+
+		hook.Original(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, additive);
 		if (!M3Gamepad.ShouldBlockGame)
 		{
 			return;
 		}
 
-		*sumLeft = 0f;
-		*sumForward = 0f;
-		*sumTurnLeft = 0f;
-		*haveBackwardOrStrafe = 0;
+		if (sumLeft != null) *sumLeft = 0f;
+		if (sumForward != null) *sumForward = 0f;
+		if (sumTurnLeft != null) *sumTurnLeft = 0f;
+		if (haveBackwardOrStrafe != null) *haveBackwardOrStrafe = 0;
 	}
 
 	private void FlyDetour(void* self, PlayerMoveControllerFlyInput* result)
 	{
-		_flyHook!.Original(self, result);
-		if (!M3Gamepad.ShouldBlockGame)
+		var hook = _flyHook;
+		if (hook == null)
+		{
+			return;
+		}
+
+		hook.Original(self, result);
+		if (!M3Gamepad.ShouldBlockGame || result == null)
 		{
 			return;
 		}
@@ -282,13 +313,25 @@ internal sealed unsafe class M3GamepadBlocker : IDisposable
 
 	private CameraControlType CameraControlTypeDetour()
 	{
-		var type = _cameraHook!.Original();
+		var hook = _cameraHook;
+		if (hook == null)
+		{
+			return CameraControlType.None;
+		}
+
+		var type = hook.Original();
 		return type == CameraControlType.Gamepad && M3Gamepad.ShouldBlockGame ? CameraControlType.None : type;
 	}
 
 	private nint PadPollDetour(PadDevice* self)
 	{
-		var result = _padHook!.Original(self);
+		var hook = _padHook;
+		if (hook == null || self == null)
+		{
+			return 0;
+		}
+
+		var result = hook.Original(self);
 		ref var input = ref self->GamepadInputData;
 
 		var polled = GamepadButtons.None;

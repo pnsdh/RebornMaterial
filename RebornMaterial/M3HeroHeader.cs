@@ -95,6 +95,10 @@ public sealed class M3HeroHeader
 			? MathF.Min(windowSize.X / _imageAspect, MaxImageHeight * scale)
 			: Height * scale;
 		height = MathF.Min(height, windowSize.Y * MaxWindowShare);
+		if (windowSize.X <= 0f || height <= 0f)
+		{
+			return (windowPos, windowPos);
+		}
 
 		var min = windowPos;
 		var max = new Vector2(windowPos.X + windowSize.X, windowPos.Y + height);
@@ -168,13 +172,18 @@ public sealed class M3HeroHeader
 		EasedGradient(drawList, new Vector2(min.X, max.Y), new Vector2(max.X, max.Y + (FadeHeight * M3.Scale)), bottom, bottom with { W = 0f });
 
 		drawList.PushClipRect(min, max, true);
-		DrawStaticStars(drawList, min, max - min, s.OnSurface);
-		if (Animated)
+		try
 		{
-			DrawParticles(drawList, min, max - min, s);
+			DrawStaticStars(drawList, min, max - min, s.OnSurface);
+			if (Animated)
+			{
+				DrawParticles(drawList, min, max - min, s);
+			}
 		}
-
-		drawList.PopClipRect();
+		finally
+		{
+			drawList.PopClipRect();
+		}
 	}
 
 	private static void EasedGradient(ImDrawListPtr drawList, Vector2 min, Vector2 max, Vector4 from, Vector4 to)

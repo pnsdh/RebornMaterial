@@ -12,6 +12,12 @@ public static class M3Tooltip
 
 	internal static bool ShownThisFrame => _shownFrame == ImGui.GetFrameCount();
 
+	internal static void Reset()
+	{
+		Handler = null;
+		_shownFrame = -1;
+	}
+
 	public static void Hovered(string? text)
 	{
 		if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled) || ItemFocused())
@@ -40,7 +46,7 @@ public static class M3Tooltip
 		using var wrap = ImRaii.TextWrapPos(ImGui.GetFontSize() * WrapEms);
 		if (!string.IsNullOrEmpty(title))
 		{
-			using (ImRaii.PushFont(M3.TitleSmall))
+			using (ImRaii.PushFont(M3.IsInitialized ? M3.TitleSmall : default, M3.IsInitialized))
 			{
 				ImGui.TextUnformatted(title);
 			}

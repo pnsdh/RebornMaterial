@@ -67,6 +67,8 @@ public abstract class M3FoldWindow : M3Window
 
 	public bool IsMinimized => _fold.IsMinimized;
 
+	protected bool IsFoldActive => _fold.IsActive;
+
 	public float? BackgroundBlur
 	{
 		get => _backgroundBlur;
@@ -108,18 +110,32 @@ public abstract class M3FoldWindow : M3Window
 			| (PreventResize ? ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None)
 			| (IsPinned ? ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None);
 		PreDrawFold();
-		if (_fold.Prepare(this, ShownActions, FoldedActions.Length, Brand, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu))
+		try
 		{
-			Position = null;
-			Size = _defaultSize;
-			SizeCondition = ImGuiCond.FirstUseEver;
-			SizeConstraints = _defaultConstraints;
-		}
+			if (_fold.Prepare(this, ShownActions, FoldedActions.Length, Brand, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu))
+			{
+				Position = null;
+				Size = _defaultSize;
+				SizeCondition = ImGuiCond.FirstUseEver;
+				SizeConstraints = _defaultConstraints;
+			}
 
-		if (AllowBackgroundBlur && BackgroundBlur is { } blur && blur > 0f && !BgAlpha.HasValue)
+			if (AllowBackgroundBlur && BackgroundBlur is { } blur && blur > 0f && !BgAlpha.HasValue)
+			{
+				ImGui.PushStyleColor(ImGuiCol.WindowBg, M3.Alpha(M3.Scheme.Surface, float.Lerp(0.97f, 0.55f, Math.Clamp(blur, 0f, 1f))));
+				_pushedBlurBg = true;
+			}
+		}
+		catch
 		{
-			ImGui.PushStyleColor(ImGuiCol.WindowBg, M3.Alpha(M3.Scheme.Surface, float.Lerp(0.97f, 0.55f, Math.Clamp(blur, 0f, 1f))));
-			_pushedBlurBg = true;
+			if (_pushedBlurBg)
+			{
+				ImGui.PopStyleColor();
+				_pushedBlurBg = false;
+			}
+
+			_fold.PopStyle();
+			throw;
 		}
 	}
 
@@ -174,6 +190,7 @@ public abstract class M3FoldWindow : M3Window
 		}
 
 		_draggingHeader = false;
+		_resetSizeAndPos = false;
 		_fold.Reset();
 		ReleaseFadeOverride();
 		base.OnClose();
@@ -274,7 +291,7 @@ public abstract class M3FoldWindow : M3Window
 				viewport = ImGui.GetMainViewport();
 			}
 
-			var center = viewport.WorkPos + ((viewport.WorkSize - resetSize) * 0.5f);
+			var center = Vector2.Max(viewport.WorkPos, viewport.WorkPos + ((viewport.WorkSize - resetSize) * 0.5f));
 			ImGui.SetWindowSize(resetSize, ImGuiCond.Always);
 			ImGui.SetWindowPos(center, ImGuiCond.Always);
 		}
@@ -359,7 +376,8 @@ public abstract class M3FoldWindow : M3Window
 			&& ImGui.IsMouseHoveringRect(min, max, false)
 			&& ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
 
-		if (allowDoubleClick && !IsClickthrough && hoveringHeader && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+		var doubleClicked = allowDoubleClick && hoveringHeader && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left);
+		if (doubleClicked)
 		{
 			if (IsMinimized)
 			{
@@ -371,9 +389,9 @@ public abstract class M3FoldWindow : M3Window
 			}
 		}
 
-		if (ImGui.GetIO().ConfigWindowsMoveFromTitleBarOnly && !IsPinned && !IsClickthrough && !Flags.HasFlag(ImGuiWindowFlags.NoMove))
+		if (ImGui.GetIO().ConfigWindowsMoveFromTitleBarOnly && !IsPinned && !Flags.HasFlag(ImGuiWindowFlags.NoMove))
 		{
-			if (hoveringHeader && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+			if (!doubleClicked && hoveringHeader && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
 			{
 				_draggingHeader = true;
 				_dragOffset = ImGui.GetMousePos() - _lastWindowPos;

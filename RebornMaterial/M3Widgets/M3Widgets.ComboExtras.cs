@@ -17,13 +17,18 @@ public static partial class M3Widgets
 
 		var popupId = entry.Popup;
 		var open = ImGui.IsPopupOpen(popupId);
-		if (DrawDropdownField(id, preview, width, open, placeholder, icon, enabled, tooltip))
+		var opening = DrawDropdownField(id, preview, width, open, placeholder, icon, enabled, tooltip);
+		if (opening)
 		{
 			ImGui.OpenPopup(popupId);
 		}
 
-		var menuWidth = Math.Clamp(popupWidth ?? width, 160f * scale, 560f * scale);
-		ImGui.SetNextWindowSizeConstraints(new Vector2(menuWidth, 0f), new Vector2(menuWidth, 460f * scale));
+		if (open || opening)
+		{
+			var menuWidth = Math.Clamp(popupWidth ?? width, 160f * scale, 560f * scale);
+			ImGui.SetNextWindowSizeConstraints(new Vector2(menuWidth, 0f), new Vector2(menuWidth, 460f * scale));
+		}
+
 		return M3Menu.Begin(popupId);
 	}
 
@@ -124,7 +129,7 @@ public static partial class M3Widgets
 
 		if (changed)
 		{
-			value = (T)Enum.ToObject(typeof(T), bits);
+			value = FromFlagBits<T>(bits);
 		}
 
 		return changed;
@@ -143,6 +148,18 @@ public static partial class M3Widgets
 			2 => Unsafe.BitCast<T, ushort>(value),
 			4 => Unsafe.BitCast<T, uint>(value),
 			8 => Unsafe.BitCast<T, ulong>(value),
+			_ => throw new NotSupportedException(),
+		};
+	}
+
+	private static T FromFlagBits<T>(ulong bits) where T : struct, Enum
+	{
+		return Unsafe.SizeOf<T>() switch
+		{
+			1 => Unsafe.BitCast<byte, T>((byte)bits),
+			2 => Unsafe.BitCast<ushort, T>((ushort)bits),
+			4 => Unsafe.BitCast<uint, T>((uint)bits),
+			8 => Unsafe.BitCast<ulong, T>(bits),
 			_ => throw new NotSupportedException(),
 		};
 	}
@@ -196,12 +213,12 @@ public static partial class M3Widgets
 
 			if (Count == 0)
 			{
-				return M3Fork.T(emptyText);
+				return M3Localization.T(emptyText);
 			}
 
 			_joined ??= string.Join(", ", _names);
 			var room = width - (ComboTextInset * 2f) - ComboChevronWidth;
-			return Count > 1 && ImGui.CalcTextSize(_joined).X > room ? (_summary = string.Format(M3Fork.T("{0} selected"), Count)) : _joined;
+			return Count > 1 && ImGui.CalcTextSize(_joined).X > room ? (_summary = string.Format(M3Localization.T("{0} selected"), Count)) : _joined;
 		}
 	}
 }

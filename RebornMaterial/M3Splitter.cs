@@ -51,13 +51,16 @@ public static class M3Splitter
 		if (hovered && float.IsFinite(resetRatio) && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
 		{
 			target = ClampFirst(length * Math.Clamp(resetRatio, 0f, 1f), length, minFirst, minSecond);
-			// Fork: re-grab at the reset spot, or the drag that follows this press snaps the handle back.
-			_grab.Set(key, mouseAxis - (originAxis + target));
+			_grab.Set(key, float.NaN);
 		}
 		else if (active)
 		{
-			var grab = _grab.TryGet(key, out var stored) ? stored : thickness * 0.5f;
-			target = ClampFirst(mouseAxis - originAxis - grab, length, minFirst, minSecond);
+			var hasGrab = _grab.TryGet(key, out var stored);
+			if (!hasGrab || float.IsFinite(stored))
+			{
+				var grab = hasGrab ? stored : thickness * 0.5f;
+				target = ClampFirst(mouseAxis - originAxis - grab, length, minFirst, minSecond);
+			}
 		}
 
 		var changed = false;
@@ -75,9 +78,9 @@ public static class M3Splitter
 		var secondSize = columns ? new Vector2(length - first, total.Y) : new Vector2(total.X, length - first);
 		var secondOrigin = columns ? new Vector2(origin.X + first + thickness, origin.Y) : new Vector2(origin.X, origin.Y + first + thickness);
 
-		_stack.Add(new Frame(origin, total, secondOrigin, secondSize, framed, scrollSecond, false));
 		ImGui.SetCursorScreenPos(origin);
 		var visible = BeginPane("##first", firstSize, framed, scrollFirst);
+		_stack.Add(new Frame(origin, total, secondOrigin, secondSize, framed, scrollSecond, false));
 		return new Scope(true, visible, changed, active);
 	}
 
@@ -96,6 +99,11 @@ public static class M3Splitter
 		}
 
 		ImGui.EndChild();
+		if (frame.Framed)
+		{
+			ImGui.PopStyleColor();
+		}
+
 		frame.Second = true;
 		ImGui.SetCursorScreenPos(frame.SecondOrigin);
 		return BeginPane("##second", frame.SecondSize, frame.Framed, frame.ScrollSecond);
@@ -118,6 +126,11 @@ public static class M3Splitter
 		var frame = _stack[index];
 		_stack.RemoveAt(index);
 		ImGui.EndChild();
+		if (frame.Framed)
+		{
+			ImGui.PopStyleColor();
+		}
+
 		ImGui.SetCursorScreenPos(frame.Origin);
 		ImGui.Dummy(frame.Total);
 		ImGui.PopID();
@@ -156,11 +169,19 @@ public static class M3Splitter
 		}
 
 		var s = M3.Scheme;
-		using (ImRaii.PushColor(ImGuiCol.ChildBg, M3.Alpha(s.SurfaceContainerLow, 0.88f))
-			.Push(ImGuiCol.Border, M3.Alpha(s.OutlineVariant, 0.6f)))
-		using (ImRaii.PushStyle(ImGuiStyleVar.ChildBorderSize, 1f * M3.Scale).Push(ImGuiStyleVar.ChildRounding, M3.ShapeMedium))
+		ImGui.PushStyleColor(ImGuiCol.Border, M3.Alpha(s.OutlineVariant, 0.6f));
+		try
 		{
-			return ImGui.BeginChild(id, paneSize, true, flags);
+			using (ImRaii.PushColor(ImGuiCol.ChildBg, M3.Alpha(s.SurfaceContainerLow, 0.88f)))
+			using (ImRaii.PushStyle(ImGuiStyleVar.ChildBorderSize, 1f * M3.Scale).Push(ImGuiStyleVar.ChildRounding, M3.ShapeMedium))
+			{
+				return ImGui.BeginChild(id, paneSize, true, flags);
+			}
+		}
+		catch
+		{
+			ImGui.PopStyleColor();
+			throw;
 		}
 	}
 
@@ -219,13 +240,15 @@ public static class M3Splitter
 		public bool Second = second;
 	}
 
-	public readonly struct Scope(bool active, bool visible, bool changed, bool dragging) : IDisposable
+	public struct Scope(bool active, bool visible, bool changed, bool dragging) : IDisposable
 	{
-		public bool Visible => visible;
+		private bool _disposed;
 
-		public bool Changed => changed;
+		public readonly bool Visible => visible;
 
-		public bool Dragging => dragging;
+		public readonly bool Changed => changed;
+
+		public readonly bool Dragging => dragging;
 
 		public static implicit operator bool(Scope scope)
 		{
@@ -234,10 +257,13 @@ public static class M3Splitter
 
 		public void Dispose()
 		{
-			if (active)
+			if (_disposed || !active)
 			{
-				End();
+				return;
 			}
+
+			_disposed = true;
+			End();
 		}
 	}
 }

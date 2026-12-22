@@ -124,32 +124,33 @@ public static partial class M3Widgets
 	{
 		var scale = M3.Scale;
 		var key = ImGui.GetID(id);
-		var editing = ImGuiP.TempInputIsActive(key);
+		var wasEditing = ImGuiP.TempInputIsActive(key);
 		var flags = ImGuiSliderFlags.AlwaysClamp | ImGuiSliderFlags.NoRoundToFormat | (logarithmic ? ImGuiSliderFlags.Logarithmic : ImGuiSliderFlags.None);
 		var before = value;
 		var sliderFormat = NativeFloatFormat(format);
 		bool changed;
 
 		using (ImRaii.Disabled(!enabled))
-		using (PushInvisibleSliderChrome(!editing))
-		using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(editing ? 8f : 0f, 10f) * scale)
+		using (PushInvisibleSliderChrome(!wasEditing))
+		using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(wasEditing ? 8f : 0f, 10f) * scale)
 			.Push(ImGuiStyleVar.GrabMinSize, SliderGrabSize))
 		{
-			ImGui.SetNextItemWidth(width);
+			ImGui.SetNextItemWidth(float.IsFinite(width) ? MathF.Max(width, 1f) : 1f);
 			changed = ImGui.SliderFloat(id, ref value, min, max, sliderFormat, flags);
 		}
 
+		var editing = ImGuiP.TempInputIsActive(key);
 		if (editing)
 		{
 			M3.CaptureEscape();
 		}
 
-		if (changed && step > 0f)
+		if (changed && float.IsFinite(step) && step > 0f)
 		{
 			var raw = value;
 			value = Snap(raw, min, max, step);
 
-			if (value == before && raw != before && !editing && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
+			if (value == before && raw != before && !wasEditing && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
 			{
 				value = Snap(before + MathF.CopySign(step, raw - before), min, max, step);
 			}
@@ -169,20 +170,21 @@ public static partial class M3Widgets
 	{
 		var scale = M3.Scale;
 		var key = ImGui.GetID(id);
-		var editing = ImGuiP.TempInputIsActive(key);
+		var wasEditing = ImGuiP.TempInputIsActive(key);
 		var flags = ImGuiSliderFlags.AlwaysClamp | (logarithmic ? ImGuiSliderFlags.Logarithmic : ImGuiSliderFlags.None);
 		var before = value;
 		bool changed;
 
 		using (ImRaii.Disabled(!enabled))
-		using (PushInvisibleSliderChrome(!editing))
-		using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(editing ? 8f : 0f, 10f) * scale)
+		using (PushInvisibleSliderChrome(!wasEditing))
+		using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(wasEditing ? 8f : 0f, 10f) * scale)
 			.Push(ImGuiStyleVar.GrabMinSize, SliderGrabSize))
 		{
-			ImGui.SetNextItemWidth(width);
+			ImGui.SetNextItemWidth(float.IsFinite(width) ? MathF.Max(width, 1f) : 1f);
 			changed = ImGui.SliderInt(id, ref value, min, max, "%d", flags);
 		}
 
+		var editing = ImGuiP.TempInputIsActive(key);
 		if (editing)
 		{
 			M3.CaptureEscape();
@@ -192,7 +194,7 @@ public static partial class M3Widgets
 		{
 			var raw = value;
 			value = Snap(raw, min, max, step);
-			if (value == before && raw != before && !editing && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
+			if (value == before && raw != before && !wasEditing && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
 			{
 				value = Snap(before + (raw > before ? (long)step : -step), min, max, step);
 			}
@@ -210,7 +212,14 @@ public static partial class M3Widgets
 
 	private static float Snap(float value, float min, float max, float step)
 	{
-		return Math.Clamp(min + (MathF.Round((value - min) / step) * step), MathF.Min(min, max), MathF.Max(min, max));
+		if (!float.IsFinite(step) || step <= 0f || !float.IsFinite(value))
+		{
+			return Math.Clamp(value, MathF.Min(min, max), MathF.Max(min, max));
+		}
+
+		var snapped = (double)min + (Math.Round(((double)value - min) / step) * step);
+		var clamped = (float)Math.Clamp(snapped, Math.Min(min, max), Math.Max(min, max));
+		return clamped == 0f ? 0f : clamped;
 	}
 
 	private static int Snap(long value, int min, int max, int step)
@@ -253,7 +262,7 @@ public static partial class M3Widgets
 		{
 			result = 1f;
 		}
-		else if (min * max < 0f)
+		else if (min < 0f && max > 0f)
 		{
 			var zero = -min / (max - min);
 			var deadzone = ImGui.GetStyle().LogSliderDeadzone * 0.5f / MathF.Max(usableWidth, 1f);
@@ -319,9 +328,13 @@ public static partial class M3Widgets
 				grabSize = MathF.Max(sliderSize / (intRange + 1f), grabSize);
 			}
 
-			grabSize = MathF.Max(0f, MathF.Min(grabSize, sliderSize));
+			grabSize = MathF.Max(0f, MathF.Min(grabSize, MathF.Max(0f, sliderSize)));
 			var trackLeft = itemMin.X + 2f + (grabSize * 0.5f);
 			var trackRight = itemMax.X - 2f - (grabSize * 0.5f);
+			if (trackRight < trackLeft)
+			{
+				trackLeft = trackRight = (itemMin.X + itemMax.X) * 0.5f;
+			}
 			var fraction = !float.IsFinite(value) ? 0f
 				: logEpsilon > 0f ? LogFraction(value, min, max, logEpsilon, trackRight - trackLeft)
 				: max != min ? Math.Clamp((value - min) / (max - min), 0f, 1f) : 0f;
@@ -341,15 +354,18 @@ public static partial class M3Widgets
 					M3.U32(accent), trackHeight);
 			}
 
-			if (stepSize > 0f && logEpsilon <= 0f && max != min)
+			if (float.IsFinite(stepSize) && stepSize > 0f && logEpsilon <= 0f && max != min)
 			{
-				var stops = (int)MathF.Round(MathF.Abs(max - min) / stepSize);
-				if (stops is > 0 and <= 24)
+				var span = MathF.Abs(max - min);
+				var rawStops = span / stepSize;
+				if (float.IsFinite(rawStops) && rawStops is >= 1f and <= 24f)
 				{
+					var stops = (int)MathF.Floor(rawStops);
 					var dot = MathF.Max(1f, 1.5f * scale);
 					for (var i = 0; i <= stops; i++)
 					{
-						var x = float.Lerp(trackLeft, trackRight, (float)i / stops);
+						var t = Math.Clamp((i * stepSize) / span, 0f, 1f);
+						var x = float.Lerp(trackLeft, trackRight, t);
 						if (MathF.Abs(x - handleX) < handleRadius + dot)
 						{
 							continue;
@@ -369,6 +385,7 @@ public static partial class M3Widgets
 
 			drawList.AddCircleFilled(new Vector2(handleX, centerY), handleRadius, M3.U32(accent), 24);
 			drawList.AddCircleFilled(new Vector2(handleX, centerY), handleRadius * 0.45f, M3.U32(enabled ? s.OnPrimary : s.Surface, 0.9f), 16);
+			M3Draw.FocusRing(itemMin, itemMax, (itemMax.Y - itemMin.Y) * 0.5f);
 
 			if (hasReadout && active)
 			{

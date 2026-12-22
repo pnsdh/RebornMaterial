@@ -4,6 +4,7 @@ public static partial class M3Widgets
 {
 	public static void GameIcon(uint iconId, float size, float alpha = 1f, bool hq = false, string? tooltip = null)
 	{
+		size = float.IsFinite(size) ? MathF.Max(1f, size) : 1f;
 		ImGui.Dummy(new Vector2(size));
 		var texture = M3ActionIcon.GameIcon(iconId, hq: hq);
 		if (texture != null)
@@ -11,7 +12,7 @@ public static partial class M3Widgets
 			M3Draw.Texture(ImGui.GetWindowDrawList(), texture, ImGui.GetItemRectMin(), size, alpha);
 		}
 
-		if (tooltip != null && ImGui.IsItemHovered())
+		if (tooltip != null && ImGui.IsItemHovered(MouseOverFlags))
 		{
 			M3Tooltip.Show(tooltip);
 		}
@@ -21,6 +22,7 @@ public static partial class M3Widgets
 	{
 		var s = M3.Scheme;
 		var scale = M3.Scale;
+		size = float.IsFinite(size) ? MathF.Max(1f, size) : 1f;
 		var pressed = DisabledButton(id, new Vector2(size), enabled);
 		var mouseOver = ImGui.IsItemHovered(MouseOverFlags) || M3Tooltip.ItemFocused();
 		var hovered = IsHovered(enabled);
@@ -33,6 +35,10 @@ public static partial class M3Widgets
 		if (hovered || held)
 		{
 			drawList.AddRectFilled(min - pad, max + pad, M3.U32(s.OnSurface, held ? M3.StatePressed + M3.StateHover : M3.StateHover * 1.5f), M3.ShapeExtraSmall);
+		}
+
+		if (hovered)
+		{
 			ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 		}
 
@@ -44,7 +50,7 @@ public static partial class M3Widgets
 
 		if (selected)
 		{
-			drawList.AddRect(min - pad, max + pad, M3.U32(s.Primary, 0.9f), M3.ShapeExtraSmall + pad.X, ImDrawFlags.None, 1.5f * scale);
+			drawList.AddRect(min - pad, max + pad, M3.U32(enabled ? s.Primary : s.OnSurface, enabled ? 0.9f : M3.DisabledContent), M3.ShapeExtraSmall + pad.X, ImDrawFlags.None, 1.5f * scale);
 		}
 
 		M3Draw.FocusRing(min, max, M3.ShapeExtraSmall);

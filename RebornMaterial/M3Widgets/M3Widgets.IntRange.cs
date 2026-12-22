@@ -6,12 +6,14 @@ public static partial class M3Widgets
 	{
 		var (display, lowId) = RowParts(label, "_low");
 		var highId = RowParts(label, "_high").Id;
-		var Separator = M3Fork.T("to"); // Fork: translatable
+		var Separator = M3Localization.T("to"); // Fork: translatable
 		var separatorWidth = ImGui.CalcTextSize(Separator).X;
 		var gap = M3.Space2;
 		var maxEach = MathF.Max(NumberFieldWidth(false, unit), (M3SettingRow.MaxControlWidth() - separatorWidth - (gap * 2f)) * 0.5f);
-		var lowWidth = MathF.Min(NumberFieldWidth(LiveIntText(lowId, low), false, unit), maxEach);
-		var highWidth = MathF.Min(NumberFieldWidth(LiveIntText(highId, high), false, unit), maxEach);
+		Span<char> lowBuffer = stackalloc char[16];
+		Span<char> highBuffer = stackalloc char[16];
+		var lowWidth = MathF.Min(NumberFieldWidth(LiveIntTextSpan(lowId, low, lowBuffer), false, unit), maxEach);
+		var highWidth = MathF.Min(NumberFieldWidth(LiveIntTextSpan(highId, high, highBuffer), false, unit), maxEach);
 		var controlSize = new Vector2(lowWidth + highWidth + separatorWidth + (gap * 2f), NumberFieldHeight);
 
 		var row = M3SettingRow.Begin(display, supporting, controlSize, disabled: !enabled);

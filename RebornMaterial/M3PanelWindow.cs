@@ -1,3 +1,4 @@
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
@@ -34,7 +35,7 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 	protected override void DrawAlways()
 	{
 		base.DrawAlways();
-		if (IsMinimized)
+		if (IsMinimized || IsFoldActive)
 		{
 			return;
 		}
@@ -73,13 +74,23 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 				try
 				{
 					DrawContents();
-					if (AutoSizeToContent)
+					if (AutoSizeToContent && !IsMinimized && !IsFoldActive)
 					{
-						var minSize = (DefaultConstraints?.MinimumSize ?? new Vector2(180f, 100f)) * M3.Scale;
-						var maxConstraint = (DefaultConstraints?.MaximumSize ?? new Vector2(1200f, 1200f)) * M3.Scale;
-						var viewportMax = ImGui.GetWindowViewport().WorkSize * 0.9f;
-						var maxW = MathF.Min(maxConstraint.X, viewportMax.X);
-						var maxH = MathF.Min(maxConstraint.Y, viewportMax.Y);
+						var minSize = DefaultConstraints is { } dcMin
+							? dcMin.MinimumSize * ImGuiHelpers.GlobalScale
+							: new Vector2(180f, 100f) * M3.Scale;
+						var maxConstraint = DefaultConstraints is { } dcMax
+							? dcMax.MaximumSize * ImGuiHelpers.GlobalScale
+							: new Vector2(1200f, 1200f) * M3.Scale;
+						var viewport = ImGui.GetWindowViewport();
+						if (viewport.IsNull)
+						{
+							viewport = ImGui.GetMainViewport();
+						}
+
+						var viewportMax = viewport.WorkSize * 0.9f;
+						var maxW = MathF.Max(minSize.X, MathF.Min(maxConstraint.X, viewportMax.X));
+						var maxH = MathF.Max(minSize.Y, MathF.Min(maxConstraint.Y, viewportMax.Y));
 						var pad = ImGui.GetStyle().WindowPadding;
 						var chromeW = _chromeWidth > 0f ? _chromeWidth : 16f * M3.Scale;
 						var chromeH = _chromeHeight > 0f ? _chromeHeight : 56f * M3.Scale;
@@ -101,7 +112,7 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 						M3Services.Log?.Error(ex, $"[RebornMaterial] Exception while drawing {Title}");
 					}
 
-					M3Widgets.Banner("##panel_error", string.Format(M3Fork.T("Something went wrong while drawing this window: {0}"), ex.Message), M3Severity.Error, FontAwesomeIcon.Bug);
+					M3Widgets.Banner("##panel_error", string.Format(M3Localization.T("Something went wrong while drawing this window: {0}"), ex.Message), M3Severity.Error, FontAwesomeIcon.Bug);
 				}
 			}
 		}
@@ -121,13 +132,19 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 		var shown = M3Widgets.WindowActionsThatFit(TotalWindowActionCount, Brand, width - logoSize - gap - (80f * scale), MinimumActions, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu);
 		var pill = M3Widgets.WindowActionsSize(shown, Brand, 0f, ShowCloseButton, IsPinned, IsClickthrough, ShowWindowOptionsMenu);
 
+		var statusHeight = status.Length > 0 ? ImGui.GetTextLineHeight() : 0f;
+		var textWidth = MathF.Max(0f, width - logoSize - gap - pill.X - gap);
+		var titleFont = M3.TitleMedium;
 		float titleHeight;
-		using (ImRaii.PushFont(M3.TitleMedium))
+		float titleFontSize;
+		string clippedTitle;
+		using (ImRaii.PushFont(titleFont))
 		{
 			titleHeight = ImGui.CalcTextSize(title).Y;
+			titleFontSize = ImGui.GetFontSize();
+			clippedTitle = M3Navigation.Truncate(title, textWidth);
 		}
 
-		var statusHeight = status.Length > 0 ? ImGui.GetTextLineHeight() : 0f;
 		var textHeight = titleHeight + (statusHeight > 0f ? lineGap + statusHeight : 0f);
 		var height = MathF.Max(pill.Y, MathF.Max(logoSize, textHeight));
 
@@ -137,14 +154,8 @@ public abstract class M3PanelWindow(string name, string title, Vector2 initialSi
 		M3Brand.DrawLogo(drawList, logoMin, logoSize);
 
 		var textX = logoMin.X + logoSize + gap;
-		var textWidth = MathF.Max(0f, origin.X + width - pill.X - gap - textX);
 		var textY = origin.Y + ((height - textHeight) * 0.5f);
-		string clippedTitle;
-		using (ImRaii.PushFont(M3.TitleMedium))
-		{
-			clippedTitle = M3Navigation.Truncate(title, textWidth);
-			drawList.AddText(new Vector2(textX, textY), M3.TextU32(s.OnSurface), clippedTitle);
-		}
+		drawList.AddText(titleFont, titleFontSize, new Vector2(textX, textY), M3.TextU32(s.OnSurface), clippedTitle);
 
 		if (clippedTitle != title && M3Draw.MouseOver(new Vector2(textX, textY), new Vector2(textX + textWidth, textY + titleHeight)))
 		{

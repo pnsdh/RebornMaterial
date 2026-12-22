@@ -31,11 +31,11 @@ public static class M3Navigation
 	private static readonly M3FrameCache<float> _tabScroll = new(MaxTrackedTabs);
 	private static readonly M3FrameCache<int> _tabShown = new(MaxTrackedTabs);
 	private static readonly M3FrameCache<int> _tabFocused = new(MaxTrackedTabs);
-	private static readonly Dictionary<(string Text, int Width, int FontSize), string> _truncated = [];
+	private static readonly Dictionary<(string Text, int Width, int FontSize, nuint Font), string> _truncated = [];
 
 	private static float DrawerRowHeight => M3Style.Density == M3Density.Tight ? M3.FitText(36f, 8f) : M3.FitText(48f, 12f);
 
-	internal static float IconStripWidth => MathF.Max(44f * M3.Scale, M3Fork.IconSlotWidth(0f) + (8f * M3.Scale)); // Fork: the text-sized icon font
+	internal static float IconStripWidth => MathF.Max(44f * M3.Scale, (UiBuilder.IconFont.FontSize * 1.25f) + (8f * M3.Scale));
 
 	private static float RailItemHeight
 	{
@@ -144,21 +144,23 @@ public static class M3Navigation
 
 		var iconSize = ItemIconSize(item, textureSize);
 		var iconX = min.X + M3Style.Spacing(16f, 12f);
-		// Fork: icons centred in one fixed-width slot, so every label starts at the same x (see M3Fork.IconSlotWidth).
-		var slot = item.Texture != null ? MathF.Max(iconSize.X, 18f * scale) : M3Fork.IconSlotWidth(18f * scale);
-		ItemIcon(drawList, item, new Vector2(iconX + ((slot - iconSize.X) * 0.5f), min.Y + ((height - iconSize.Y) * 0.5f)), textureSize, iconColor);
+		var slotInset = M3Fork.SlotInset(item, ref iconSize, 18f * scale); // Fork: icons centred in one fixed-width slot
+		ItemIcon(drawList, item, new Vector2(iconX + slotInset, min.Y + ((height - iconSize.Y) * 0.5f)), textureSize, iconColor);
 
 		var badgeSize = Vector2.Zero;
 		var badgePadding = new Vector2(6f, 2f) * scale;
 		var badgeRoom = 0f;
+		var badgeFont = M3.LabelSmall;
+		var badgeFontSize = 0f;
 		if (!string.IsNullOrEmpty(item.Badge))
 		{
-			using var badgeFont = ImRaii.PushFont(M3.LabelSmall);
+			using var bf = ImRaii.PushFont(badgeFont);
+			badgeFontSize = ImGui.GetFontSize();
 			badgeSize = ImGui.CalcTextSize(item.Badge);
 			badgeRoom = badgeSize.X + (badgePadding.X * 2f) + (8f * scale);
 		}
 
-		var textX = iconX + slot + M3Style.Spacing(14f, 10f);
+		var textX = iconX + MathF.Max(iconSize.X, 18f * scale) + M3Style.Spacing(14f, 10f);
 		var available = MathF.Max(16f * scale, max.X - textX - (12f * scale) - badgeRoom);
 		var label = Truncate(item.Label, available);
 		var labelSize = ImGui.CalcTextSize(label);
@@ -166,11 +168,10 @@ public static class M3Navigation
 
 		if (!string.IsNullOrEmpty(item.Badge))
 		{
-			using var badgeFont = ImRaii.PushFont(M3.LabelSmall);
 			var badgeMax = new Vector2(max.X - (12f * scale), min.Y + ((height + badgeSize.Y + (badgePadding.Y * 2f)) * 0.5f));
 			var badgeMin = badgeMax - badgeSize - (badgePadding * 2f);
 			drawList.AddRectFilled(badgeMin, badgeMax, M3.U32(s.Error, 0.9f), M3.ShapeFull);
-			drawList.AddText(badgeMin + badgePadding, M3.TextU32(s.OnError), item.Badge);
+			drawList.AddText(badgeFont, badgeFontSize, badgeMin + badgePadding, M3.TextU32(s.OnError), item.Badge);
 		}
 
 		M3Draw.FocusRing(min, max, rounding);
@@ -252,7 +253,14 @@ public static class M3Navigation
 
 	private static void ShowNamedTooltip(in M3NavItem item)
 	{
-		M3Tooltip.Show(string.IsNullOrEmpty(item.Tooltip) ? item.Label : $"{item.Label}\n \n{item.Tooltip}");
+		if (string.IsNullOrEmpty(item.Tooltip))
+		{
+			M3Tooltip.Show(item.Label);
+		}
+		else
+		{
+			M3Tooltip.ShowRich(item.Label, item.Tooltip);
+		}
 	}
 
 	private static bool IconItem(in M3NavItem item)
@@ -263,7 +271,7 @@ public static class M3Navigation
 		var textureSize = 24f * scale;
 		var iconSize = ItemIconSize(item, textureSize);
 		var width = MathF.Max(1f, ImGui.GetContentRegionAvail().X);
-		var height = MathF.Max((M3Style.Density == M3Density.Tight ? 34f : 40f) * scale, M3Fork.IconFont.FontSize + (8f * scale)); // Fork: the text-sized icon font
+		var height = MathF.Max((M3Style.Density == M3Density.Tight ? 34f : 40f) * scale, UiBuilder.IconFont.FontSize + (8f * scale));
 
 		using var itemId = ImRaii.PushId(item.Id);
 		var pressed = ImGui.InvisibleButton("##nav", new Vector2(width, height));
@@ -631,7 +639,7 @@ public static class M3Navigation
 		_truncated.Clear();
 	}
 
-	public static string Truncate(string text, float maxWidth)
+	public static unsafe string Truncate(string text, float maxWidth)
 	{
 		const string Ellipsis = "…";
 		if (string.IsNullOrEmpty(text) || ImGui.CalcTextSize(text).X <= maxWidth)
@@ -639,7 +647,7 @@ public static class M3Navigation
 			return text;
 		}
 
-		var cacheKey = (text, (int)MathF.Round(maxWidth), (int)MathF.Round(ImGui.GetFontSize() * 10f));
+		var cacheKey = (text, (int)MathF.Round(maxWidth), (int)MathF.Round(ImGui.GetFontSize() * 10f), (nuint)ImGui.GetFont().Handle);
 		if (_truncated.TryGetValue(cacheKey, out var cached))
 		{
 			return cached;
@@ -651,6 +659,11 @@ public static class M3Navigation
 		}
 
 		var room = maxWidth - ImGui.CalcTextSize(Ellipsis).X;
+		if (room <= 0f)
+		{
+			_truncated[cacheKey] = Ellipsis;
+			return Ellipsis;
+		}
 		var low = 0;
 		var high = text.Length - 1;
 		while (low < high)

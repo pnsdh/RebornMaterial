@@ -49,9 +49,12 @@ public static partial class M3Widgets
 			return false;
 		}
 
-		low = (int)Math.Round(lowValue);
-		high = (int)Math.Round(highValue);
-		return true;
+		var newLow = (int)Math.Round(lowValue);
+		var newHigh = (int)Math.Round(highValue);
+		var changed = newLow != low || newHigh != high;
+		low = newLow;
+		high = newHigh;
+		return changed;
 	}
 
 	public static bool RowRange(string label, ref float low, ref float high, float min, float max, string format, string? supporting = null, bool enabled = true, float step = 0f, float minSpan = 0f)
@@ -142,7 +145,8 @@ public static partial class M3Widgets
 			(min, max) = (max, min);
 		}
 
-		minSpan = Math.Max(minSpan, 0f);
+		minSpan = double.IsFinite(minSpan) ? Math.Max(minSpan, 0d) : 0d;
+		step = double.IsFinite(step) && step > 0d ? step : 0d;
 		var safeLow = double.IsFinite(low) ? low : min;
 		var safeHigh = double.IsFinite(high) ? high : max;
 		var lo = Math.Clamp(Math.Min(safeLow, safeHigh), min, max);
@@ -152,7 +156,7 @@ public static partial class M3Widgets
 		using (ImRaii.PushStyle(ImGuiStyleVar.DisabledAlpha, 1f, !enabled))
 		using (ImRaii.Disabled(!enabled))
 		{
-			clicked = ImGui.InvisibleButton(id, new Vector2(MathF.Max(width, 1f), height));
+			clicked = ImGui.InvisibleButton(id, new Vector2(float.IsFinite(width) ? MathF.Max(width, 1f) : 1f, height));
 		}
 
 		var key = ImGuiP.GetItemID();
@@ -163,6 +167,10 @@ public static partial class M3Widgets
 		var handleRadius = 10f * scale;
 		var trackLeft = itemMin.X + handleRadius;
 		var trackRight = itemMax.X - handleRadius;
+		if (trackRight < trackLeft)
+		{
+			trackLeft = trackRight = (itemMin.X + itemMax.X) * 0.5f;
+		}
 		var range = max - min;
 		var mouseX = ImGui.GetIO().MousePos.X;
 
@@ -205,6 +213,10 @@ public static partial class M3Widgets
 		if (_rangeNavActive == key && (!enabled || !focused || (currentActiveId != 0 && currentActiveId != key)))
 		{
 			_rangeNavActive = 0;
+			if (currentActiveId == key)
+			{
+				ImGuiP.ClearActiveID();
+			}
 		}
 		else if (_rangeNavActive == key && currentActiveId == 0)
 		{
@@ -367,7 +379,9 @@ public static partial class M3Widgets
 		if (active)
 		{
 			var value = activeThumb == 0 ? lo : hi;
-			var bubble = integer ? SliderReadout(key ^ (activeThumb == 0 ? 1u : 2u), (int)Math.Round(value)) : FormatValue(format, (float)value);
+			var bubble = integer
+				? SliderReadout(key ^ (activeThumb == 0 ? 1u : 2u), (int)Math.Round(value))
+				: SliderReadout(key ^ (activeThumb == 0 ? 1u : 2u), format, (float)value, (float)value, false);
 			var textSize = ImGui.CalcTextSize(bubble);
 			var padding = new Vector2(8f, 4f) * scale;
 			var bubbleMin = new Vector2(topCenter.X - (textSize.X * 0.5f) - padding.X, itemMin.Y - textSize.Y - (padding.Y * 2f) - (6f * scale));

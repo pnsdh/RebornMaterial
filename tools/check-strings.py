@@ -2,7 +2,7 @@
 
 Run it after merging upstream:  python tools/check-strings.py
 For each string it reports, either add a translation to the table, wrap it where it is built (text with a value
-goes in as a format string: string.Format(M3Fork.T("Open {0}"), name)), or, if it is never shown, add it to
+goes in as a format string: string.Format(M3Localization.T("Open {0}"), name)), or, if it is never shown, add it to
 tools/check-strings-ignore.txt. With --github it prints GitHub Actions warnings instead; with --strict it exits 1
 when something is reported.
 """
@@ -70,7 +70,7 @@ def main():
         missing.append((file, line, text, interpolated))
 
     for file, line, text, interpolated in missing:
-        note = "interpolated: make it a format string through M3Fork.T" if interpolated else "no Korean translation"
+        note = "interpolated: make it a format string through M3Localization.T" if interpolated else "no Korean translation"
         if github:
             print(f"::warning file={file},line={line}::{note}: {text}")
         else:

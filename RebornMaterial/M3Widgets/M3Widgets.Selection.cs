@@ -52,7 +52,7 @@ public static partial class M3Widgets
 		}
 
 		var thumbRadius = thumbDiameter * 0.5f;
-		var travelStart = trackMin.X + (4f * scale) + (8f * scale);
+		var travelStart = trackMin.X + (4f * scale) + ((icons ? 12f : 8f) * scale);
 		var travelEnd = trackMax.X - (4f * scale) - (12f * scale);
 		var thumbCenter = new Vector2(float.Lerp(travelStart, travelEnd, progress), trackMin.Y + trackRadius);
 		var thumbColor = M3ColorMath.Mix(s.Outline, s.OnPrimary, progress);
@@ -272,6 +272,7 @@ public static partial class M3Widgets
 		var result = -1;
 
 		using var idScope = ImRaii.PushId(id);
+		var drawList = ImGui.GetWindowDrawList();
 
 		for (var i = 0; i < options.Count; i++)
 		{
@@ -295,7 +296,6 @@ public static partial class M3Widgets
 			var hovered = enabled && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
 			var held = enabled && ImGui.IsItemActive();
 			var min = ImGui.GetItemRectMin();
-			var drawList = ImGui.GetWindowDrawList();
 			var center = new Vector2(min.X + (radio.X * 0.5f), min.Y + (height * 0.5f));
 			var progress = M3Motion.Approach(ImGuiP.GetItemID(), selected ? 1f : 0f, M3Motion.FastDuration);
 

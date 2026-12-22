@@ -57,10 +57,12 @@ public static class M3TextField
 			textLeft += iconSize.X + (10f * scale);
 		}
 
-		var trailingWidth = error ? M3Draw.MeasureIcon(FontAwesomeIcon.ExclamationCircle).X + (10f * scale) : 0f;
+		var errorIconSize = error ? M3Draw.MeasureIcon(FontAwesomeIcon.ExclamationCircle) : Vector2.Zero;
+		var trailingWidth = error ? errorIconSize.X + (10f * scale) : 0f;
 		var textRight = max.X - paddingX - trailingWidth;
-		var transparent = new Vector4(0f, 0f, 0f, 0f);
+		var transparent = Vector4.Zero;
 
+		text ??= string.Empty;
 		ImGui.SetCursorScreenPos(new Vector2(textLeft, min.Y + ((height - ImGui.GetFrameHeight()) * 0.5f)));
 		ImGui.SetNextItemWidth(MathF.Max(24f * scale, textRight - textLeft));
 
@@ -72,7 +74,7 @@ public static class M3TextField
 			.Push(ImGuiCol.FrameBgActive, transparent))
 		using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, ImGui.GetStyle().FramePadding with { X = 0f }))
 		{
-			changed = ImGui.InputTextWithHint("##field", hint, ref text, maxLength, flags);
+			changed = ImGui.InputTextWithHint("##field", hint, ref text, Math.Max(1, maxLength), flags);
 		}
 
 		var focused = ImGui.IsItemActive();
@@ -83,9 +85,8 @@ public static class M3TextField
 
 		if (error)
 		{
-			var iconSize = M3Draw.MeasureIcon(FontAwesomeIcon.ExclamationCircle);
 			M3Draw.Icon(drawList, FontAwesomeIcon.ExclamationCircle,
-				new Vector2(max.X - paddingX - iconSize.X, min.Y + ((height - iconSize.Y) * 0.5f)), M3.Alpha(s.Error, dim));
+				new Vector2(max.X - paddingX - errorIconSize.X, min.Y + ((height - errorIconSize.Y) * 0.5f)), M3.Alpha(s.Error, dim));
 		}
 
 		var thickness = (focused || error ? 2f : 1f) * scale;
@@ -95,9 +96,9 @@ public static class M3TextField
 		var bottom = max.Y;
 		if (!string.IsNullOrEmpty(supporting))
 		{
-			using var font = ImRaii.PushFont(M3.LabelSmall);
+			using var font = ImRaii.PushFont(M3.SupportingFont);
 			bottom = M3Draw.WrappedText(supporting, new Vector2(min.X + paddingX, max.Y + (4f * scale)),
-				MathF.Max(32f * scale, width - (paddingX * 2f)), error ? M3.Alpha(s.Error, dim) : M3.Alpha(s.OnSurfaceVariant, 0.9f * dim));
+				MathF.Max(32f * scale, width - (paddingX * 2f)), error ? M3.Alpha(s.Error, dim) : M3.Alpha(s.OnSurfaceVariant, dim));
 		}
 
 		ImGui.SetCursorScreenPos(min);

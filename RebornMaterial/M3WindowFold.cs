@@ -7,6 +7,18 @@ namespace RebornMaterial;
 public sealed class M3WindowFold
 {
 	private static readonly Vector2 MaximumSize = new(10000f, 10000f);
+	private static readonly string[] PercentLabels = CreatePercentLabels();
+
+	private static string[] CreatePercentLabels()
+	{
+		var labels = new string[101];
+		for (var i = 0; i <= 100; i++)
+		{
+			labels[i] = $"{i}%";
+		}
+
+		return labels;
+	}
 
 	private bool _minimized;
 	private float _time;
@@ -239,6 +251,7 @@ public sealed class M3WindowFold
 		if (_pendingMinimize)
 		{
 			_pendingMinimize = false;
+			_foldedBarSize = M3Widgets.WindowActionsSize(actions.Length + titleButtons.Length, foldedActions.Length, brand, 1f, showClose, showPinned, showClickthrough, showMenu);
 			Minimize();
 		}
 
@@ -292,73 +305,99 @@ public sealed class M3WindowFold
 
 	public static bool DrawOptionsPopup(Window window, string id, ref float? windowOpacity, ref float? backgroundBlur)
 	{
-		using var menuAlpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, 1f);
-		using var menu = M3Menu.Begin(id);
-		if (!menu.IsOpen)
+		var previousOpacity = M3.SwapWindowOpacity(1f);
+		try
 		{
+			using var menuAlpha = ImRaii.PushStyle(ImGuiStyleVar.Alpha, 1f);
+			using var menu = M3Menu.Begin(id);
+			if (!menu.IsOpen)
+			{
+				return false;
+			}
+
+			var hasTopItems = false;
+			if (window.AllowPinning)
+			{
+				hasTopItems = true;
+				if (M3Menu.Item("##opt_pin", window.IsPinned ? "Unpin window" : "Pin window", FontAwesomeIcon.Thumbtack, selected: window.IsPinned))
+				{
+					window.IsPinned = !window.IsPinned;
+				}
+			}
+
+			if (window.AllowClickthrough)
+			{
+				hasTopItems = true;
+				if (M3Menu.Item("##opt_clickthrough", window.IsClickthrough ? "Disable clickthrough" : "Enable clickthrough", FontAwesomeIcon.MousePointer, selected: window.IsClickthrough))
+				{
+					window.IsClickthrough = !window.IsClickthrough;
+				}
+			}
+
+			if (!window.ForceMainWindow && !ImGuiHelpers.CheckIsWindowOnMainViewport())
+			{
+				hasTopItems = true;
+				if (M3Menu.Item("##opt_topmost", "Always on top", FontAwesomeIcon.ArrowUp, selected: window.IsTopMost))
+				{
+					window.IsTopMost = !window.IsTopMost;
+				}
+			}
+
+			if (hasTopItems)
+			{
+				M3Menu.Divider();
+			}
+
+			M3Menu.Heading("Opacity");
+			var opacity = windowOpacity ?? 1f;
+			var pad = 12f * M3.Scale;
+			ImGui.SetCursorPosX(ImGui.GetCursorPosX() + pad);
+			var opacityPct = Math.Clamp((int)MathF.Round(opacity * 100f), 0, 100);
+			if (M3Widgets.Slider("##opt_opacity", ref opacity, 0.1f, 1f, PercentLabels[opacityPct], 160f * M3.Scale))
+			{
+				windowOpacity = opacity >= 0.995f ? null : opacity;
+			}
+
+			if (windowOpacity.HasValue && M3Menu.Item("##opt_reset_opacity", "Reset opacity", FontAwesomeIcon.Undo))
+			{
+				windowOpacity = null;
+			}
+
+			if (window.AllowBackgroundBlur)
+			{
+				M3Menu.Heading("Background blur");
+				var blur = backgroundBlur ?? 0f;
+				ImGui.SetCursorPosX(ImGui.GetCursorPosX() + pad);
+				var blurPct = Math.Clamp((int)MathF.Round(blur * 100f), 0, 100);
+				if (M3Widgets.Slider("##opt_blur", ref blur, 0f, 1f, PercentLabels[blurPct], 160f * M3.Scale))
+				{
+					backgroundBlur = blur <= 0.005f ? null : blur;
+				}
+
+				if (backgroundBlur.HasValue && M3Menu.Item("##opt_reset_blur", "Reset blur", FontAwesomeIcon.Undo))
+				{
+					backgroundBlur = null;
+				}
+			}
+
+			M3Menu.Divider();
+			if (M3Menu.Item("##opt_reset", "Reset size & position", FontAwesomeIcon.Undo))
+			{
+				window.IsPinned = false;
+				window.IsClickthrough = false;
+				window.IsTopMost = false;
+				window.BgAlpha = null;
+				windowOpacity = null;
+				backgroundBlur = null;
+				return true;
+			}
+
 			return false;
 		}
-
-		if (window.AllowPinning && M3Menu.Item("##opt_pin", window.IsPinned ? "Unpin window" : "Pin window", FontAwesomeIcon.Thumbtack, selected: window.IsPinned))
+		finally
 		{
-			window.IsPinned = !window.IsPinned;
+			_ = M3.SwapWindowOpacity(previousOpacity);
 		}
-
-		if (window.AllowClickthrough && M3Menu.Item("##opt_clickthrough", window.IsClickthrough ? "Disable clickthrough" : "Enable clickthrough", FontAwesomeIcon.MousePointer, selected: window.IsClickthrough))
-		{
-			window.IsClickthrough = !window.IsClickthrough;
-		}
-
-		if (!window.ForceMainWindow && !ImGuiHelpers.CheckIsWindowOnMainViewport()
-			&& M3Menu.Item("##opt_topmost", "Always on top", FontAwesomeIcon.ArrowUp, selected: window.IsTopMost))
-		{
-			window.IsTopMost = !window.IsTopMost;
-		}
-
-		M3Menu.Divider();
-		M3Menu.Heading("Opacity");
-		var opacity = windowOpacity ?? 1f;
-		var pad = 12f * M3.Scale;
-		ImGui.SetCursorPosX(ImGui.GetCursorPosX() + pad);
-		if (M3Widgets.Slider("##opt_opacity", ref opacity, 0.1f, 1f, $"{(int)MathF.Round(opacity * 100f)}%", 160f * M3.Scale))
-		{
-			windowOpacity = opacity >= 0.995f ? null : opacity;
-		}
-
-		if (windowOpacity.HasValue && M3Menu.Item("##opt_reset_opacity", "Reset opacity", FontAwesomeIcon.Undo))
-		{
-			windowOpacity = null;
-		}
-
-		if (window.AllowBackgroundBlur)
-		{
-			M3Menu.Heading("Background blur");
-			var blur = backgroundBlur ?? 0f;
-			ImGui.SetCursorPosX(ImGui.GetCursorPosX() + pad);
-			if (M3Widgets.Slider("##opt_blur", ref blur, 0f, 1f, $"{(int)MathF.Round(blur * 100f)}%", 160f * M3.Scale))
-			{
-				backgroundBlur = blur <= 0.005f ? null : blur;
-			}
-
-			if (backgroundBlur.HasValue && M3Menu.Item("##opt_reset_blur", "Reset blur", FontAwesomeIcon.Undo))
-			{
-				backgroundBlur = null;
-			}
-		}
-
-		M3Menu.Divider();
-		if (M3Menu.Item("##opt_reset", "Reset size & position", FontAwesomeIcon.Undo))
-		{
-			window.IsPinned = false;
-			window.IsClickthrough = false;
-			window.IsTopMost = false;
-			window.BgAlpha = null;
-			windowOpacity = null;
-			backgroundBlur = null;
-			return true;
-		}
-
-		return false;
 	}
 
 	private void Toggle(Vector2 anchor)
@@ -458,6 +497,7 @@ public sealed class M3WindowFold
 			max = main.WorkPos + main.WorkSize;
 			var center = viewport.Pos + (viewport.Size * 0.5f);
 			var monitors = ImGui.GetPlatformIO().Monitors;
+			var bestDistSq = float.PositiveInfinity;
 			for (var i = 0; i < monitors.Size; i++)
 			{
 				var monitor = monitors[i];
@@ -468,6 +508,15 @@ public sealed class M3WindowFold
 					min = monitor.WorkPos;
 					max = monitor.WorkPos + monitor.WorkSize;
 					break;
+				}
+
+				var clamped = Vector2.Clamp(center, monitorMin, monitorMax);
+				var distSq = Vector2.DistanceSquared(center, clamped);
+				if (distSq < bestDistSq)
+				{
+					bestDistSq = distSq;
+					min = monitor.WorkPos;
+					max = monitor.WorkPos + monitor.WorkSize;
 				}
 			}
 		}

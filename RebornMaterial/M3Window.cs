@@ -26,17 +26,18 @@ public abstract class M3Window(string name, ImGuiWindowFlags flags = ImGuiWindow
 	public sealed override void PreDraw()
 	{
 		HoldCloseHotkey(M3.EscapeCaptured);
-		var opacity = WindowOpacity is { } value ? Math.Clamp(value, 0.1f, 1f) : 1f;
+		var hasOpacity = WindowOpacity is { } raw && float.IsFinite(raw);
+		var opacity = hasOpacity ? Math.Clamp(WindowOpacity!.Value, 0.1f, 1f) : 1f;
 		_previousTextOpacity = M3.SwapWindowOpacity(opacity);
-		_theme = M3.IsInitialized ? M3Style.Push(Density) : default;
-		if (WindowOpacity.HasValue)
-		{
-			ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * opacity);
-			_pushedOpacity = true;
-		}
-
 		try
 		{
+			_theme = M3.IsInitialized ? M3Style.Push(Density) : default;
+			if (hasOpacity)
+			{
+				ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * opacity);
+				_pushedOpacity = true;
+			}
+
 			PreDrawThemed();
 		}
 		catch

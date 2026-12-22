@@ -18,11 +18,13 @@ public static partial class M3Widgets
 		var s = M3.Scheme;
 		var scale = M3.Scale;
 		var height = MenuItemHeight;
-		var leadWidth = MathF.Max(24f * scale, texture != null ? TextureIconSize + (4f * scale) : 0f);
+		var leadWidth = MathF.Max(24f * scale, M3Draw.Usable(texture) ? TextureIconSize + (4f * scale) : 0f);
+		var shortcutSize = !submenu && !string.IsNullOrEmpty(shortcut) ? ImGui.CalcTextSize(shortcut) : Vector2.Zero;
 		var shortcutWidth = submenu ? 28f * scale
-			: string.IsNullOrEmpty(shortcut) ? 0f : ImGui.CalcTextSize(shortcut).X + (16f * scale);
+			: shortcutSize.X > 0f ? shortcutSize.X + (16f * scale) : 0f;
+		var labelSize = ImGui.CalcTextSize(label);
 		var available = ImGui.GetContentRegionAvail().X;
-		var needed = leadWidth + (8f * scale) + ImGui.CalcTextSize(label).X + shortcutWidth + (16f * scale);
+		var needed = leadWidth + (8f * scale) + labelSize.X + shortcutWidth + (16f * scale);
 		var width = fit ? MathF.Max(1f, available) : MathF.Max(available, needed);
 
 		var pressed = DisabledButton(id, new Vector2(width, height), enabled);
@@ -60,11 +62,11 @@ public static partial class M3Widgets
 		}
 
 		var textX = min.X + leadWidth + (8f * scale);
-		var room = max.X - textX - shortcutWidth - (8f * scale);
+		var room = MathF.Max(0f, max.X - textX - shortcutWidth - (8f * scale));
 		var display = fit ? M3Navigation.Truncate(label, room) : label;
-		var textSize = ImGui.CalcTextSize(display);
+		var textSize = ReferenceEquals(display, label) ? labelSize : ImGui.CalcTextSize(display);
 		drawList.AddText(new Vector2(textX, min.Y + ((height - textSize.Y) * 0.5f)),
-			M3.TextU32(selected ? s.OnSecondaryContainer : s.OnSurface, 0.95f * dim), display);
+			M3.TextU32(selected ? s.OnSecondaryContainer : s.OnSurface, dim), display);
 
 		if (submenu)
 		{
@@ -73,18 +75,17 @@ public static partial class M3Widgets
 				new Vector2(max.X - (12f * scale) - chevronSize.X, min.Y), new Vector2(max.X - (12f * scale), max.Y),
 				M3.Alpha(s.OnSurfaceVariant, dim), 0.8f);
 		}
-		else if (!string.IsNullOrEmpty(shortcut))
+		else if (shortcutSize.X > 0f && !string.IsNullOrEmpty(shortcut))
 		{
-			var shortcutSize = ImGui.CalcTextSize(shortcut);
 			drawList.AddText(new Vector2(max.X - (12f * scale) - shortcutSize.X, min.Y + ((height - shortcutSize.Y) * 0.5f)),
-				M3.TextU32(s.OnSurfaceVariant, 0.85f * dim), shortcut);
+				M3.TextU32(s.OnSurfaceVariant, dim), shortcut);
 		}
 
 		M3Draw.FocusRing(min, max, M3.ShapeSmall);
 
 		if (mouseOver)
 		{
-			M3Tooltip.Show(tooltip ?? (display != label ? label : null));
+			M3Tooltip.Show(tooltip ?? (!ReferenceEquals(display, label) ? label : null));
 		}
 
 		return pressed;

@@ -65,6 +65,12 @@ public static partial class M3Widgets
 			return false;
 		}
 
+		if (!enabled)
+		{
+			ImGui.CloseCurrentPopup();
+			return false;
+		}
+
 		M3.CaptureEscape();
 
 		var flags = alpha ? ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf : ImGuiColorEditFlags.NoAlpha;
@@ -72,12 +78,16 @@ public static partial class M3Widgets
 
 		var hexKey = ImGui.GetID("##hex");
 		var hexActive = ImGuiP.GetActiveID() == hexKey;
+		string hex;
 		if (!hexActive || _hexEditId != hexKey)
 		{
-			_hexEditText = M3ColorMath.ToHex(color, alpha);
+			hex = M3ColorMath.ToHex(color, alpha);
+			_hexEditText = hex;
 		}
-
-		var hex = _hexEditId == hexKey ? _hexEditText : M3ColorMath.ToHex(color, alpha);
+		else
+		{
+			hex = _hexEditText;
+		}
 		ImGui.SetNextItemWidth(120f * scale);
 		var typed = ImGui.InputText("##hex", ref hex, 16);
 		if (typed || ImGui.IsItemActive())

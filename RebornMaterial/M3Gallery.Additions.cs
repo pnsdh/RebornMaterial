@@ -16,6 +16,19 @@ public static partial class M3Gallery
 	private static readonly HashSet<int> _multiSelected = [0, 1];
 	private static readonly HashSet<int> _listSelected = [1];
 	private static readonly string[] _listItems = ["Savage plan", "Ultimate plan", "Extreme plan", "Normal plan"];
+	private static readonly (string Id, string Trailing)[] _listMeta =
+	[
+		("##gallery_list_0", "3 steps"),
+		("##gallery_list_1", "6 steps"),
+		("##gallery_list_2", "9 steps"),
+		("##gallery_list_3", "12 steps"),
+	];
+	private static readonly (string Id, string Label)[] _extraSmallButtons =
+	[
+		("##button_xs_Navigate", "Navigate"),
+		("##button_xs_Blacklist", "Blacklist"),
+		("##button_xs_Show all", "Show all"),
+	];
 	private static GalleryLayers _layers = GalleryLayers.Terrain | GalleryLayers.Water;
 	private static int _customComboIndex;
 	private static string _clearable = "Clear me";
@@ -30,10 +43,10 @@ public static partial class M3Gallery
 	{
 		Heading("Extra small buttons", isNew: true);
 		var flow = new M3Flow(M3.Space2, RowWidth);
-		foreach (var label in new[] { "Navigate", "Blacklist", "Show all" })
+		foreach (var (id, label) in _extraSmallButtons)
 		{
 			flow.Next(M3Widgets.ButtonWidth(FontAwesomeIcon.None, label, M3ButtonSize.ExtraSmall));
-			if (M3Widgets.Button($"##button_xs_{label}", label, M3ButtonStyle.Tonal, size: M3ButtonSize.ExtraSmall))
+			if (M3Widgets.Button(id, label, M3ButtonStyle.Tonal, size: M3ButtonSize.ExtraSmall))
 			{
 				Pressed(label);
 			}
@@ -103,8 +116,8 @@ public static partial class M3Gallery
 		var width = MathF.Min(RowWidth, 420f * M3.Scale);
 		for (var i = 0; i < _listItems.Length; i++)
 		{
-			var result = M3List.Item($"##gallery_list_{i}", _listItems[i], i % 2 == 0 ? "Edited today" : null, _listSelected.Contains(i),
-				FontAwesomeIcon.Clipboard, trailingText: $"{(i + 1) * 3} steps", width: width);
+			var result = M3List.Item(_listMeta[i].Id, _listItems[i], i % 2 == 0 ? "Edited today" : null, _listSelected.Contains(i),
+				FontAwesomeIcon.Clipboard, trailingText: _listMeta[i].Trailing, width: width);
 			_ = M3List.ApplySelection(_listSelected, i, result.Clicked);
 			if (result.DoubleClicked)
 			{

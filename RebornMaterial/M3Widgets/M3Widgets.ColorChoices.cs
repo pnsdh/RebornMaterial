@@ -84,14 +84,22 @@ public static partial class M3Widgets
 				ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 			}
 
+			if (alpha && shown.W < 0.999f)
+			{
+				drawList.AddCircleFilled(center, radius, M3.U32(s.SurfaceContainerHighest, dim), 32);
+				drawList.PathArcTo(center, radius, MathF.PI * 0.5f, MathF.PI * 1.5f, 16);
+				drawList.PathFillConvex(M3.U32(s.OnSurfaceVariant, 0.55f * dim));
+			}
+
 			drawList.AddCircleFilled(center, radius, M3.U32(shown, shown.W * dim), 32);
 			drawList.AddCircle(center, radius, M3.U32(s.Outline, 0.35f * dim), 32, 1f * scale);
 
 			if (selected)
 			{
 				drawList.AddCircle(center, radius + (3.5f * scale), M3.U32(s.OnSurface, dim), 32, 2f * scale);
+				var onChoice = alpha && shown.W < 0.999f ? M3.ContentOn(shown, s.SurfaceContainerHighest) : M3.ContentOn(shown);
 				M3Draw.IconCentered(drawList, FontAwesomeIcon.Check, center - new Vector2(radius), center + new Vector2(radius),
-					M3.Alpha(M3.ContentOn(choice.Color), dim), 0.8f);
+					M3.Alpha(onChoice, dim), 0.8f);
 			}
 
 			M3Draw.FocusRing(min, max, radius);
@@ -115,11 +123,10 @@ public static partial class M3Widgets
 			ImGui.SetCursorScreenPos(swatchMin);
 
 			var own = color;
-			var picked = ColorSwatch("custom", ref own, alpha: alpha, enabled: enabled, tooltip: matched ? "Pick any colour" : "Your own colour. Click to change it.");
-			var swatchHovered = enabled && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+			var picked = ColorSwatch("custom", ref own, alpha: alpha, enabled: enabled, tooltip: matched ? "Pick any color" : "Your own color. Click to change it.");
 
 			// Fork: a colour wheel, or a ring of hues around the picked colour, so it reads as the picker.
-			M3Fork.PickerSwatchMark(drawList, swatchMin + new Vector2(radius), radius, matched ? null : (alpha ? color : color with { W = 1f }), swatchHovered, dim);
+			M3Fork.PickerSwatchMark(drawList, swatchMin + new Vector2(radius), radius, matched ? null : (alpha ? color : color with { W = 1f }), enabled, dim);
 
 			if (picked)
 			{

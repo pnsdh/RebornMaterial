@@ -85,7 +85,10 @@ public static class M3
 		M3Navigation.Reset();
 		M3Draw.Reset();
 		M3Style.Reset();
-		M3Tooltip.Handler = null;
+		M3Chart.Reset();
+		M3Tooltip.Reset();
+		M3Services.Reset();
+		M3Window.DefaultDensity = M3Density.Compact;
 		_customColors.Clear();
 		_customColorKey = null;
 		_configuredSeed = DefaultSeed;
@@ -147,7 +150,8 @@ public static class M3
 	private static void ReadSizes()
 	{
 		_textScale = Setting(Settings.UiTextScale, 0.5f, 3f);
-		_elementScale = (float.IsFinite(ElementBaseline) ? ElementBaseline : 1f) * Setting(Settings.UiElementScale, 0.5f, 2.5f);
+		var baseline = float.IsFinite(ElementBaseline) && ElementBaseline > 0f ? Math.Clamp(ElementBaseline, 0.1f, 4f) : 1f;
+		_elementScale = baseline * Setting(Settings.UiElementScale, 0.5f, 2.5f);
 		_paddingScale = Setting(Settings.UiPaddingScale, 0f, 3f);
 		_motionScale = Setting(Settings.UiMotionScale, 0f, 3f);
 	}
@@ -196,7 +200,7 @@ public static class M3
 	{
 		var previous = _windowScale;
 		var clamped = float.IsFinite(scale) ? Math.Clamp(scale, 0.1f, 10f) : 1f;
-		_windowScale = previous * clamped;
+		_windowScale = Math.Clamp(previous * clamped, 0.1f, 10f);
 		return new WindowScaleScope(previous);
 	}
 
@@ -263,6 +267,11 @@ public static class M3
 
 	public static float TextAlpha(float alpha)
 	{
+		if (!float.IsFinite(alpha))
+		{
+			return 0f;
+		}
+
 		alpha = Math.Clamp(alpha, 0f, 1f);
 		return alpha < DisabledContent + 0.1f ? alpha : float.Lerp(alpha, 1f, EffectiveTextContrast);
 	}
@@ -434,12 +443,12 @@ public static class M3
 		}
 
 		M3ColorMath.ToLch(color, out var lightness, out var chroma, out var hue);
-		if (chroma < CorePalette.NeutralChromaThreshold)
+		if (!float.IsFinite(chroma) || chroma < CorePalette.NeutralChromaThreshold)
 		{
 			return color;
 		}
 
-		M3ColorMath.ToLch(scheme.Primary, out _, out _, out var target);
+		var target = scheme.PrimaryHue;
 
 		var difference = M3ColorMath.WrapHue(target - hue + 180f) - 180f;
 		var turn = MathF.Min(MathF.Abs(difference) * 0.5f, 15f) * MathF.Sign(difference);
@@ -450,24 +459,30 @@ public static class M3
 	{
 		var scheme = Scheme;
 		var key = (scheme.Primary, scheme.IsLight);
-		if (_customColorKey != key || _customColors.Count >= MaxCustomColors)
+		if (_customColorKey != key)
 		{
 			_customColors.Clear();
 			_customColorKey = key;
 		}
 
-		if (_customColors.TryGetValue((color, harmonize), out var cached))
+		var rgb = color with { W = 1f };
+		if (_customColors.TryGetValue((rgb, harmonize), out var cached))
 		{
 			return cached;
 		}
 
-		var source = harmonize ? Harmonize(color) : color;
+		if (_customColors.Count >= MaxCustomColors)
+		{
+			_customColors.Clear();
+		}
+
+		var source = harmonize ? Harmonize(rgb) : rgb;
 		M3ColorMath.ToLch(source, out _, out var chroma, out var hue);
-		var palette = chroma < CorePalette.NeutralChromaThreshold ? new TonalPalette(0f, 0f) : new TonalPalette(hue, MathF.Max(chroma, 16f));
+		var palette = !float.IsFinite(chroma) || chroma < CorePalette.NeutralChromaThreshold ? new TonalPalette(0f, 0f) : new TonalPalette(hue, MathF.Max(chroma, 16f));
 		var roles = scheme.IsLight
 			? new M3ColorRoles(palette[40], palette[100], palette[90], palette[10])
 			: new M3ColorRoles(palette[80], palette[20], palette[30], palette[90]);
-		_customColors[(color, harmonize)] = roles;
+		_customColors[(rgb, harmonize)] = roles;
 		return roles;
 	}
 

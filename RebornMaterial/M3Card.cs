@@ -127,7 +127,7 @@ public static class M3Card
 				drawList.AddText(new Vector2(textX, cursorY), M3.TextU32(M3.Scheme.OnSurface, 0.98f), shownTitle);
 			}
 
-			if (shownTitle != title && M3Draw.MouseOver(new Vector2(textX, cursorY), new Vector2(textX + titleSize.X, cursorY + titleSize.Y)))
+			if (!ReferenceEquals(shownTitle, title) && M3Draw.MouseOver(new Vector2(textX, cursorY), new Vector2(textX + titleSize.X, cursorY + titleSize.Y)))
 			{
 				M3Tooltip.Show(title);
 			}
@@ -160,7 +160,7 @@ public static class M3Card
 	public static void PushContentWrap(float cardRightScreenX)
 	{
 		var localX = cardRightScreenX - RightInset - ImGui.GetWindowPos().X + ImGui.GetScrollX();
-		ImGui.PushTextWrapPos(localX);
+		ImGui.PushTextWrapPos(MathF.Max(1f, localX));
 	}
 
 	public static void Paint(ImDrawListPtr drawList, Vector2 min, Vector2 max, Vector4 accent, M3CardStyle style, bool hovered)
@@ -191,14 +191,18 @@ public static class M3Card
 			M3Draw.ResolveFade(80f, 0.35f, railBottom - railTop));
 	}
 
-	public readonly struct Scope(uint id, Vector2 min, float width, float indent, ImDrawListPtr drawList, Vector4 accent, M3CardStyle style, bool split) : IDisposable
+	public struct Scope(uint id, Vector2 min, float width, float indent, ImDrawListPtr drawList, Vector4 accent, M3CardStyle style, bool split) : IDisposable
 	{
+		private bool _disposed;
+
 		public void Dispose()
 		{
-			if (width <= 0f)
+			if (_disposed || width <= 0f)
 			{
 				return;
 			}
+
+			_disposed = true;
 
 			Leave();
 
@@ -264,7 +268,7 @@ public static class M3ExpandableCard
 		}
 		else
 		{
-			var previousHeight = MathF.Max(M3CardHost.PreviousHeight(key), headerHeight);
+			var previousHeight = expanded ? MathF.Max(M3CardHost.PreviousHeight(key), headerHeight) : headerHeight;
 			Paint(drawList, min, new Vector2(min.X + width, min.Y + previousHeight), tone, expanded);
 		}
 
@@ -296,9 +300,12 @@ public static class M3ExpandableCard
 		var contentRight = chevronCenter.X - (20f * scale);
 		var badgePadding = new Vector2(8f, 3f) * scale;
 		var badgeSize = Vector2.Zero;
+		var badgeFont = M3.LabelSmall;
+		var badgeFontSize = 0f;
 		if (!string.IsNullOrEmpty(badge))
 		{
-			using var badgeFont = ImRaii.PushFont(M3.LabelSmall);
+			using var bf = ImRaii.PushFont(badgeFont);
+			badgeFontSize = ImGui.GetFontSize();
 			badgeSize = ImGui.CalcTextSize(badge) + (badgePadding * 2f);
 		}
 
@@ -306,28 +313,37 @@ public static class M3ExpandableCard
 		var trailingSize = string.IsNullOrEmpty(trailing) ? Vector2.Zero : ImGui.CalcTextSize(trailing);
 		var trailingRoom = trailingSize.X > 0f ? trailingSize.X + (16f * scale) : 0f;
 
+		string shownTitle;
+		Vector2 titlePos;
+		Vector2 titleSize;
 		using (ImRaii.PushFont(M3.TitleMedium))
 		{
-			var titleRoom = contentRight - textX - badgeRoom;
-			if (ImGui.CalcTextSize(title).X > titleRoom - trailingRoom)
+			var titleRoom = MathF.Max(0f, contentRight - textX - badgeRoom);
+			var fullTitleWidth = ImGui.CalcTextSize(title).X;
+			if (fullTitleWidth > titleRoom - trailingRoom)
 			{
 				trailingRoom = 0f;
 			}
 
-			var label = M3Navigation.Truncate(title, MathF.Max(24f * scale, titleRoom - trailingRoom));
-			var titleSize = ImGui.CalcTextSize(label);
-			drawList.AddText(new Vector2(textX, min.Y + ((headerHeight - titleSize.Y) * 0.5f)),
-				M3.TextU32(expanded ? s.OnSurface : M3.Alpha(s.OnSurface, 0.88f)), label);
+			var fitRoom = MathF.Max(0f, titleRoom - trailingRoom);
+			shownTitle = fullTitleWidth <= fitRoom ? title : M3Navigation.Truncate(title, fitRoom);
+			titleSize = ReferenceEquals(shownTitle, title) ? new Vector2(fullTitleWidth, ImGui.GetTextLineHeight()) : ImGui.CalcTextSize(shownTitle);
+			titlePos = new Vector2(textX, min.Y + ((headerHeight - titleSize.Y) * 0.5f));
+			drawList.AddText(titlePos, M3.TextU32(expanded ? s.OnSurface : M3.Alpha(s.OnSurface, 0.88f)), shownTitle);
 			textX += titleSize.X + (10f * scale);
 		}
 
-		if (!string.IsNullOrEmpty(badge))
+		if (!ReferenceEquals(shownTitle, title) && M3Draw.MouseOver(titlePos, titlePos + titleSize))
+		{
+			M3Tooltip.Show(title);
+		}
+
+		if (!string.IsNullOrEmpty(badge) && textX + badgeSize.X <= contentRight + (4f * scale))
 		{
 			var badgeTone = badgeAccent ?? tone;
-			using var badgeFont = ImRaii.PushFont(M3.LabelSmall);
 			var badgeMin = new Vector2(textX, min.Y + ((headerHeight - badgeSize.Y) * 0.5f));
 			drawList.AddRectFilled(badgeMin, badgeMin + badgeSize, M3.U32(badgeTone, 0.18f), M3.ShapeFull);
-			drawList.AddText(badgeMin + badgePadding, M3.TextU32(badgeTone, 0.95f), badge);
+			drawList.AddText(badgeFont, badgeFontSize, badgeMin + badgePadding, M3.TextU32(badgeTone, 0.95f), badge);
 		}
 
 		if (trailingRoom > 0f && trailing is not null)
@@ -389,16 +405,20 @@ public static class M3ExpandableCard
 		}
 	}
 
-	public readonly struct Scope(uint id, Vector2 min, float width, float indent, bool expanded, ImDrawListPtr drawList, Vector4 accent, bool split) : IDisposable
+	public struct Scope(uint id, Vector2 min, float width, float indent, bool expanded, ImDrawListPtr drawList, Vector4 accent, bool split) : IDisposable
 	{
-		public bool Expanded => expanded;
+		private bool _disposed;
+
+		public readonly bool Expanded => expanded;
 
 		public void Dispose()
 		{
-			if (width <= 0f)
+			if (_disposed || width <= 0f)
 			{
 				return;
 			}
+
+			_disposed = true;
 
 			var contentBottom = ImGui.GetCursorScreenPos().Y;
 

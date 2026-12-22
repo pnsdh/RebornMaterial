@@ -71,7 +71,11 @@ public static partial class M3Widgets
 			var hovered = IsHovered(enabled);
 			var held = enabled && ImGui.IsItemActive();
 			var segmentMax = segmentMin + new Vector2(segmentWidth, height);
-			var tone = enabled ? segment.Accent ?? s.Primary : M3.Alpha(s.OnSurface, M3.DisabledContent);
+			var hasAccent = segment.Accent.HasValue;
+			var customRoles = hasAccent ? M3.CustomColor(segment.Accent!.Value, harmonize: false) : default;
+			var selectedFill = hasAccent ? customRoles.Container : s.SecondaryContainer;
+			var selectedContent = hasAccent ? customRoles.OnContainer : s.OnSecondaryContainer;
+			var tone = enabled ? (hasAccent ? customRoles.Color : s.Primary) : M3.Alpha(s.OnSurface, M3.DisabledContent);
 
 			var corners = segments.Length == 1 ? ImDrawFlags.RoundCornersAll
 				: i == 0 ? ImDrawFlags.RoundCornersLeft
@@ -81,18 +85,22 @@ public static partial class M3Widgets
 			if (selected)
 			{
 				drawList.AddRectFilled(segmentMin, segmentMax,
-					enabled ? M3.U32(s.SecondaryContainer, 0.95f) : M3.U32(s.OnSurface, M3.DisabledContainer), rounding, corners);
+					enabled ? M3.U32(selectedFill, 0.95f) : M3.U32(s.OnSurface, M3.DisabledContainer), rounding, corners);
 			}
 
 			if (hovered || held)
 			{
 				drawList.AddRectFilled(segmentMin, segmentMax,
 					M3.U32(selected ? tone : s.OnSurface, held ? M3.StatePressed : M3.StateHover), rounding, corners);
+			}
+
+			if (hovered)
+			{
 				ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 			}
 
-			var content = selected ? tone
-				: enabled ? M3.Alpha(s.OnSurfaceVariant, hovered ? 1f : 0.85f)
+			var content = selected ? (enabled ? selectedContent : M3.Alpha(s.OnSurface, M3.DisabledContent))
+				: enabled ? (hovered ? s.OnSurface : s.OnSurfaceVariant)
 				: M3.Alpha(s.OnSurface, M3.DisabledContent);
 			var iconSize = segment.Icon == FontAwesomeIcon.None ? Vector2.Zero : M3Draw.MeasureIcon(segment.Icon);
 			var gap = segment.Icon == FontAwesomeIcon.None ? 0f : 6f * scale;

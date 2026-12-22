@@ -19,4 +19,13 @@ internal sealed class M3Services
 
 	[PluginService]
 	internal static IPluginLog Log { get; private set; } = null!;
+
+	internal static void Reset()
+	{
+		TextureProvider = null!;
+		GamepadState = null!;
+		GameInterop = null!;
+		KeyState = null!;
+		Log = null!;
+	}
 }

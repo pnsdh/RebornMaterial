@@ -129,5 +129,9 @@ public static class M3Gamepad
 		_focusReported = false;
 		_focusBlocks = false;
 		_blockGame = false;
+		Volatile.Write(ref _blockEvaluatedAt, 0);
+		ContextMenuButton = GamepadButtons.West;
+		PreviousPageButton = GamepadButtons.L1;
+		NextPageButton = GamepadButtons.R1;
 	}
 }

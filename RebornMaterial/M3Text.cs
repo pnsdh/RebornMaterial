@@ -55,7 +55,10 @@ public static class M3Text
 
 		Draw(title, M3TextStyle.Body);
 		ImGui.SameLine(0f, 0f);
-		Draw($"{separator}{subtitle}", M3TextStyle.Muted);
+		using var scope = Push(M3TextStyle.Muted);
+		ImGui.TextUnformatted(separator);
+		ImGui.SameLine(0f, 0f);
+		ImGui.TextUnformatted(subtitle);
 	}
 
 	public static void SubHeader(string title, string? subtitle = null)
@@ -76,7 +79,7 @@ public static class M3Text
 		var origin = ImGui.GetCursorScreenPos();
 		ImGui.GetWindowDrawList().AddCircleFilled(
 			new Vector2(origin.X + (9f * scale), origin.Y + (ImGui.GetTextLineHeight() * 0.5f)),
-			2.5f * scale, M3.U32(dot ?? M3.Scheme.Primary, 0.9f), 12);
+			2.5f * scale, dot is { } custom ? M3.U32(custom) : M3.U32(M3.Scheme.Primary, 0.9f), 12);
 
 		ImGui.Indent(indent);
 		if (wrap)
@@ -95,7 +98,19 @@ public static class M3Text
 	{
 		text = M3Fork.T(text); // Fork: translatable (M3Fork.T)
 		var font = FontOf(style);
-		using var pushed = ImRaii.PushFont(font.GetValueOrDefault(), font.HasValue);
+		if (font is { } pushed)
+		{
+			ImGui.PushFont(pushed);
+			try
+			{
+				return ImGui.CalcTextSize(text);
+			}
+			finally
+			{
+				ImGui.PopFont();
+			}
+		}
+
 		return ImGui.CalcTextSize(text);
 	}
 
@@ -123,9 +138,7 @@ public static class M3Text
 			M3TextStyle.Heading => M3.TitleLarge,
 			M3TextStyle.Label => M3.LabelSmall,
 			M3TextStyle.Mono => M3.Mono,
-			// Fork: a bare null here becomes a null-pointer ImFontPtr (ImFontPtr converts from ImFont*), which pushes
-			// the atlas default font and ignores the text size.
-			_ => (ImFontPtr?)null,
+			_ => (ImFontPtr?)null, // Fork: a bare null becomes a null-pointer ImFontPtr, which ignores the text size
 		};
 	}
 
@@ -146,26 +159,36 @@ public static class M3Text
 	public static Vector2 Measure(string text, M3TypeRole role)
 	{
 		text = M3Fork.T(text); // Fork: translatable (M3Fork.T)
-		using var pushed = ImRaii.PushFont(M3.Font(role));
-		return ImGui.CalcTextSize(text);
+		ImGui.PushFont(M3.Font(role));
+		try
+		{
+			return ImGui.CalcTextSize(text);
+		}
+		finally
+		{
+			ImGui.PopFont();
+		}
 	}
 
 	public static Scope Push(M3TypeRole role, Vector4? color = null)
 	{
-		ImGui.PushFont(M3.Font(role));
-		ImGui.PushStyleColor(ImGuiCol.Text, M3.TextColor(color ?? M3.Scheme.OnSurface));
+		var font = M3.Font(role);
+		var textColor = M3.TextColor(color ?? M3.Scheme.OnSurface);
+		ImGui.PushFont(font);
+		ImGui.PushStyleColor(ImGuiCol.Text, textColor);
 		return new Scope(true, true);
 	}
 
 	public static Scope Push(M3TextStyle style)
 	{
 		var font = FontOf(style);
+		var textColor = M3.TextColor(ColorOf(style));
 		if (font is { } pushed)
 		{
 			ImGui.PushFont(pushed);
 		}
 
-		ImGui.PushStyleColor(ImGuiCol.Text, M3.TextColor(ColorOf(style)));
+		ImGui.PushStyleColor(ImGuiCol.Text, textColor);
 		return new Scope(true, font.HasValue);
 	}
 

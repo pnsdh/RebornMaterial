@@ -33,9 +33,14 @@ public static partial class M3Widgets
 
 	public static float NumberFieldWidth(string sampleText, bool steppers = false, string? unit = null)
 	{
+		return NumberFieldWidth(sampleText.AsSpan(), steppers, unit);
+	}
+
+	internal static float NumberFieldWidth(ReadOnlySpan<char> sampleText, bool steppers = false, string? unit = null)
+	{
 		var scale = M3.Scale;
 		var minTextWidth = MathF.Max(64f * scale, ImGui.CalcTextSize("00000").X);
-		var sampleWidth = string.IsNullOrEmpty(sampleText) ? 0f : ImGui.CalcTextSize(sampleText).X + ImGui.CalcTextSize("0").X;
+		var sampleWidth = sampleText.IsEmpty ? 0f : ImGui.CalcTextSize(sampleText).X + ImGui.CalcTextSize("0").X;
 		var width = MathF.Max(minTextWidth, sampleWidth) + (22f * scale);
 		if (steppers)
 		{
@@ -93,13 +98,28 @@ public static partial class M3Widgets
 		return ActiveInputText(fieldKey) ?? FormatValue(format, working);
 	}
 
-	private static string LiveIntText(string id, int value)
+	private static ReadOnlySpan<char> LiveIntTextSpan(string id, int value, Span<char> buffer)
 	{
 		var frame = ImGui.GetFrameCount();
 		using var idScope = ImRaii.PushId(id);
 		var fieldKey = ImGui.GetID("##value");
+		if (ActiveInputText(fieldKey) is { } active)
+		{
+			return active;
+		}
+
 		var working = _numberEditId == fieldKey && _numberEditDirty && _numberEditFrame >= frame - 1 ? _numberEditInt : value;
-		return ActiveInputText(fieldKey) ?? working.ToString(CultureInfo.InvariantCulture);
+		return working.TryFormat(buffer, out var written, provider: CultureInfo.InvariantCulture) ? buffer[..written] : [];
+	}
+
+	private static ReadOnlySpan<char> LiveIntTextSpan(uint fieldKey, int working, Span<char> buffer)
+	{
+		if (ActiveInputText(fieldKey) is { } active)
+		{
+			return active;
+		}
+
+		return working.TryFormat(buffer, out var written, provider: CultureInfo.InvariantCulture) ? buffer[..written] : [];
 	}
 
 	public static bool NumberField(string id, ref float value, float width, float step = 0f, float min = float.MinValue, float max = float.MaxValue, string format = "%.2f", string? unit = null, bool enabled = true)
@@ -119,17 +139,19 @@ public static partial class M3Widgets
 		var before = value;
 		var fieldKey = ImGui.GetID("##value");
 		var working = _numberEditId == fieldKey && _numberEditDirty ? _numberEditFloat : value;
+		var nativeFormat = NativeFloatFormat(format);
+		var hasSteppers = float.IsFinite(step) && step > 0f;
 		var effectiveWidth = autoWiden
-			? MathF.Min(MathF.Max(width, NumberFieldWidth(ActiveInputText(fieldKey) ?? FormatValue(format, working), step > 0f, unit)), MathF.Max(width, ImGui.GetContentRegionAvail().X))
+			? MathF.Min(MathF.Max(width, NumberFieldWidth(ActiveInputText(fieldKey) ?? FormatValue(nativeFormat, working), hasSteppers, unit)), MathF.Max(width, ImGui.GetContentRegionAvail().X))
 			: width;
-		var layout = BeginNumberField(effectiveWidth, step > 0f, unit);
+		var layout = BeginNumberField(effectiveWidth, hasSteppers, unit);
 
 		bool typed;
 		using (ImRaii.Disabled(!enabled))
 		using (PushClearFrame())
 		using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, ImGui.GetStyle().FramePadding with { X = 0f }))
 		{
-			typed = ImGui.InputFloat("##value", ref working, 0f, 0f, NativeFloatFormat(format));
+			typed = ImGui.InputFloat("##value", ref working, 0f, 0f, nativeFormat);
 		}
 
 		var active = ImGui.IsItemActive();
@@ -148,12 +170,19 @@ public static partial class M3Widgets
 			_numberEditFrame = frame;
 		}
 
+		var safeMin = float.IsFinite(min) ? min : float.MinValue;
+		var safeMax = float.IsFinite(max) ? max : float.MaxValue;
+		if (safeMax < safeMin)
+		{
+			(safeMin, safeMax) = (safeMax, safeMin);
+		}
+
 		var changed = false;
 		if (committed && _numberEditId == fieldKey && _numberEditDirty)
 		{
 			if (float.IsFinite(_numberEditFloat))
 			{
-				value = Math.Clamp(_numberEditFloat, MathF.Min(min, max), MathF.Max(min, max));
+				value = Math.Clamp(_numberEditFloat, safeMin, safeMax);
 				changed = true;
 			}
 
@@ -164,8 +193,8 @@ public static partial class M3Widgets
 			_numberEditDirty = false;
 		}
 
-		var direction = EndNumberField(layout, effectiveWidth, step > 0f, unit, enabled, active);
-		if (direction != 0)
+		var direction = EndNumberField(layout, effectiveWidth, hasSteppers, unit, enabled, active);
+		if (direction != 0 && hasSteppers)
 		{
 			var baseValue = _numberEditId == fieldKey && _numberEditDirty && float.IsFinite(_numberEditFloat) ? _numberEditFloat : value;
 			if (_numberEditId == fieldKey)
@@ -176,7 +205,7 @@ public static partial class M3Widgets
 			var next = baseValue + (direction * step);
 			if (float.IsFinite(next))
 			{
-				value = Math.Clamp(next, MathF.Min(min, max), MathF.Max(min, max));
+				value = Math.Clamp(next, safeMin, safeMax);
 				changed = true;
 			}
 		}
@@ -201,8 +230,9 @@ public static partial class M3Widgets
 		var before = value;
 		var fieldKey = ImGui.GetID("##value");
 		var working = _numberEditId == fieldKey && _numberEditDirty ? _numberEditInt : value;
+		Span<char> intBuffer = stackalloc char[16];
 		var effectiveWidth = autoWiden
-			? MathF.Min(MathF.Max(width, NumberFieldWidth(ActiveInputText(fieldKey) ?? working.ToString(CultureInfo.InvariantCulture), step > 0, unit)), MathF.Max(width, ImGui.GetContentRegionAvail().X))
+			? MathF.Min(MathF.Max(width, NumberFieldWidth(LiveIntTextSpan(fieldKey, working, intBuffer), step > 0, unit)), MathF.Max(width, ImGui.GetContentRegionAvail().X))
 			: width;
 		var layout = BeginNumberField(effectiveWidth, step > 0, unit);
 
@@ -262,7 +292,8 @@ public static partial class M3Widgets
 	public static bool RowNumber(string label, ref float value, float step = 0f, float min = float.MinValue, float max = float.MaxValue, string format = "%.2f", string? unit = null, string? supporting = null, bool enabled = true)
 	{
 		var (display, id) = RowParts(label, "_number");
-		var width = MathF.Min(NumberFieldWidth(LiveFloatText(id, value, format), step > 0f, unit), M3SettingRow.MaxControlWidth());
+		var hasSteppers = float.IsFinite(step) && step > 0f;
+		var width = MathF.Min(NumberFieldWidth(LiveFloatText(id, value, NativeFloatFormat(format)), hasSteppers, unit), M3SettingRow.MaxControlWidth());
 		var row = M3SettingRow.Begin(display, supporting, new Vector2(width, NumberFieldHeight), disabled: !enabled);
 		ImGui.SetCursorScreenPos(row.ControlPosition);
 		var changed = NumberFieldCore(id, ref value, width, step, min, max, format, unit, enabled, false);
@@ -273,7 +304,8 @@ public static partial class M3Widgets
 	public static bool RowNumber(string label, ref int value, int step = 1, int min = int.MinValue, int max = int.MaxValue, string? unit = null, string? supporting = null, bool enabled = true)
 	{
 		var (display, id) = RowParts(label, "_number");
-		var width = MathF.Min(NumberFieldWidth(LiveIntText(id, value), step > 0, unit), M3SettingRow.MaxControlWidth());
+		Span<char> intBuffer = stackalloc char[16];
+		var width = MathF.Min(NumberFieldWidth(LiveIntTextSpan(id, value, intBuffer), step > 0, unit), M3SettingRow.MaxControlWidth());
 		var row = M3SettingRow.Begin(display, supporting, new Vector2(width, NumberFieldHeight), disabled: !enabled);
 		ImGui.SetCursorScreenPos(row.ControlPosition);
 		var changed = NumberFieldCore(id, ref value, width, step, min, max, unit, enabled, false);
@@ -281,7 +313,7 @@ public static partial class M3Widgets
 		return changed;
 	}
 
-	private readonly record struct NumberLayout(Vector2 Min, Vector2 Max, float UnitX);
+	private readonly record struct NumberLayout(Vector2 Min, Vector2 Max, float UnitX, Vector2 UnitSize);
 
 	private static NumberLayout BeginNumberField(float width, bool steppers, string? unit)
 	{
@@ -292,22 +324,22 @@ public static partial class M3Widgets
 		var diameter = StepperDiameter;
 
 		var rightEdge = steppers ? max.X - (10f * scale) - (diameter * 2f) : max.X - (10f * scale);
-		var unitWidth = string.IsNullOrEmpty(unit) ? 0f : ImGui.CalcTextSize(unit).X;
-		var unitX = unitWidth > 0f ? rightEdge - unitWidth : 0f;
-		var textMaxX = unitWidth > 0f ? unitX - (6f * scale) : rightEdge;
+		var unitSize = string.IsNullOrEmpty(unit) ? Vector2.Zero : ImGui.CalcTextSize(unit);
+		var unitX = unitSize.X > 0f ? rightEdge - unitSize.X : 0f;
+		var textMaxX = unitSize.X > 0f ? unitX - (6f * scale) : rightEdge;
 		var textMinX = min.X + (12f * scale);
 		var inputWidth = MathF.Max(1f, textMaxX - textMinX);
 
 		ImGui.SetCursorScreenPos(new Vector2(textMinX, min.Y + ((height - ImGui.GetFrameHeight()) * 0.5f)));
 		ImGui.SetNextItemWidth(inputWidth);
-		return new NumberLayout(min, max, unitX);
+		return new NumberLayout(min, max, unitX, unitSize);
 	}
 
 	private static int EndNumberField(NumberLayout layout, float width, bool steppers, string? unit, bool enabled, bool focused)
 	{
 		var s = M3.Scheme;
 		var scale = M3.Scale;
-		var (min, max, unitX) = layout;
+		var (min, max, unitX, unitSize) = layout;
 		var height = max.Y - min.Y;
 		var hovered = enabled && (ImGuiP.GetItemFlags() & ImGuiItemFlags.Disabled) == 0 && M3Draw.MouseOver(min, max);
 		var drawList = ImGui.GetWindowDrawList();
@@ -321,13 +353,9 @@ public static partial class M3Widgets
 		var outline = focused ? s.Primary : hovered ? s.OnSurface : s.Outline;
 		drawList.AddRect(min, max, M3.U32(outline, dim), M3.ShapeExtraSmall, ImDrawFlags.None, (focused ? 2f : 1f) * scale);
 
-		if (!string.IsNullOrEmpty(unit))
+		if (unitSize.X > 0f && !string.IsNullOrEmpty(unit) && unitX >= min.X + (12f * scale))
 		{
-			var unitSize = ImGui.CalcTextSize(unit);
-			if (unitX >= min.X + (12f * scale))
-			{
-				drawList.AddText(new Vector2(unitX, min.Y + ((height - unitSize.Y) * 0.5f)), M3.TextU32(s.OnSurfaceVariant, 0.9f * dim), unit);
-			}
+			drawList.AddText(new Vector2(unitX, min.Y + ((height - unitSize.Y) * 0.5f)), M3.TextU32(s.OnSurfaceVariant, 0.9f * dim), unit);
 		}
 
 		var direction = 0;

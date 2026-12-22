@@ -56,7 +56,7 @@ public static partial class M3Widgets
 		var key = ImGui.GetID("##menu");
 		var open = ImGui.IsPopupOpen("##menu");
 
-		var opening = DrawDropdownField("##field", label, width, open, false, null, enabled, tooltip);
+		var opening = DrawDropdownField("##field", label, width, open, index < 0 || index >= count, null, enabled, tooltip);
 		if (opening)
 		{
 			ImGui.OpenPopup("##menu");
@@ -83,7 +83,11 @@ public static partial class M3Widgets
 		}
 
 		popupWidth = MathF.Min(popupWidth, 560f * scale);
-		ImGui.SetNextWindowSizeConstraints(new Vector2(popupWidth, 0f), new Vector2(popupWidth, 460f * scale));
+		if (open || opening)
+		{
+			ImGui.SetNextWindowSizeConstraints(new Vector2(popupWidth, 0f), new Vector2(popupWidth, 460f * scale));
+		}
+
 		using var menu = M3Menu.Begin("##menu");
 		if (!menu.IsOpen)
 		{
@@ -137,9 +141,10 @@ public static partial class M3Widgets
 			{
 				if (itemEnabled?.Invoke(state, match) != false)
 				{
+					var changedFirst = index != match;
 					index = match;
 					ImGui.CloseCurrentPopup();
-					return true;
+					return changedFirst;
 				}
 			}
 		}
@@ -177,8 +182,12 @@ public static partial class M3Widgets
 					ImGui.PopID();
 					if (picked)
 					{
-						index = i;
-						changed = true;
+						if (i != index)
+						{
+							index = i;
+							changed = true;
+						}
+
 						ImGui.CloseCurrentPopup();
 					}
 				}
@@ -217,9 +226,9 @@ public static partial class M3Widgets
 	public static bool Combo(string id, Type enumType, ref Enum value, float width, Func<Enum, string>? itemLabel = null, bool search = false, bool enabled = true, string? tooltip = null)
 	{
 		var values = EnumValuesOf(enumType);
-		var labels = itemLabel ?? EnumLabel;
 		var index = Array.IndexOf(values, value);
-		if (!ComboCore(id, ref index, values.Length, (values, labels), static (st, i) => st.labels(st.values[i]), width, labels(value), search, enabled, tooltip, null, null, null))
+		var unlisted = index < 0 ? itemLabel?.Invoke(value) ?? EnumLabel(value) : null;
+		if (!ComboCore(id, ref index, values.Length, (values, itemLabel), static (st, i) => st.itemLabel?.Invoke(st.values[i]) ?? EnumLabel(st.values[i]), width, unlisted, search, enabled, tooltip, null, null, null))
 		{
 			return false;
 		}

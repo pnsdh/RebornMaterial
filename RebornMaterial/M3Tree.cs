@@ -26,7 +26,7 @@ public static class M3Tree
 		}
 
 		var clicked = ImGui.InvisibleButton(id, new Vector2(width, height));
-		var hovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+		var hovered = ImGui.IsItemHovered();
 		var held = ImGui.IsItemActive();
 		var doubleClicked = hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left);
 		var rightClicked = ImGui.IsItemClicked(ImGuiMouseButton.Right);
@@ -39,7 +39,8 @@ public static class M3Tree
 			var toggle = clicked && !(io.MouseReleased[0] && io.MouseClickedLastCount[0] >= 2);
 			if (ImGui.IsItemFocused())
 			{
-				toggle |= (!open && ImGui.IsKeyPressed(ImGuiKey.RightArrow)) || (open && ImGui.IsKeyPressed(ImGuiKey.LeftArrow));
+				toggle |= (!open && (ImGui.IsKeyPressed(ImGuiKey.RightArrow) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadRight)))
+					|| (open && (ImGui.IsKeyPressed(ImGuiKey.LeftArrow) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadLeft)));
 			}
 
 			if (toggle)
@@ -70,18 +71,17 @@ public static class M3Tree
 		}
 
 		var x = min.X + ChevronSlot + (6f * scale);
-		var iconSlot = MathF.Max(18f * scale, ImGui.GetTextLineHeight());
+		var lineHeight = ImGui.GetTextLineHeight();
+		var iconSlot = MathF.Max(18f * scale, lineHeight);
 		if (texture != null && M3Draw.Texture(drawList, texture, new Vector2(x, min.Y + ((height - iconSlot) * 0.5f)), iconSlot))
 		{
 			x += iconSlot + (8f * scale);
 		}
 		else if (icon != FontAwesomeIcon.None)
 		{
-			// Fork: centred in a fixed-width slot, so labels line up (see M3Fork.IconSlotWidth).
-			var iconSize = M3Draw.MeasureIcon(icon);
-			var slot = M3Fork.IconSlotWidth(iconSlot);
-			M3Draw.Icon(drawList, icon, new Vector2(x + ((slot - iconSize.X) * 0.5f), min.Y + ((height - iconSize.Y) * 0.5f)), color ?? (selected ? s.OnSecondaryContainer : s.Primary));
-			x += slot + (8f * scale);
+			var iconSize = M3Fork.MeasureSlot(icon, iconSlot);
+			M3Fork.SlotIcon(drawList, icon, new Vector2(x, min.Y + ((height - iconSize.Y) * 0.5f)), color ?? (selected ? s.OnSecondaryContainer : s.Primary), iconSlot);
+			x += iconSize.X + (8f * scale);
 		}
 
 		var trailingSize = string.IsNullOrEmpty(trailing) ? Vector2.Zero : ImGui.CalcTextSize(trailing);
@@ -89,8 +89,7 @@ public static class M3Tree
 		var showTrailing = trailingSize.X > 0f && available - trailingSize.X - (12f * scale) >= 24f * scale;
 		var room = available - (showTrailing ? trailingSize.X + (12f * scale) : 0f);
 		var text = M3Navigation.Truncate(label, MathF.Max(8f * scale, room));
-		var textSize = ImGui.CalcTextSize(text);
-		drawList.AddText(new Vector2(x, min.Y + ((height - textSize.Y) * 0.5f)),
+		drawList.AddText(new Vector2(x, min.Y + ((height - lineHeight) * 0.5f)),
 			M3.TextU32(color ?? (selected ? s.OnSecondaryContainer : s.OnSurface), 0.95f), text);
 
 		if (showTrailing && trailing is not null)
@@ -103,7 +102,7 @@ public static class M3Tree
 
 		if (hovered)
 		{
-			M3Tooltip.Show(tooltip ?? (text != label ? label : null));
+			M3Tooltip.Show(tooltip ?? (!ReferenceEquals(text, label) ? label : null));
 		}
 
 		ImGui.PushID(id);

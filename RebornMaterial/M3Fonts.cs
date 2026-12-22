@@ -15,7 +15,7 @@ public readonly record struct M3ExtraGlyphs(M3Script Script, string Text);
 
 public static class M3Fonts
 {
-	private static (int FontNo, ushort[] Ranges)[] _extraGlyphs = [];
+	private static volatile (int FontNo, ushort[] Ranges)[] _extraGlyphs = [];
 	private static string _extraGlyphsKey = string.Empty;
 
 	internal static bool HasExtraGlyphs => _extraGlyphs.Length > 0;
@@ -35,16 +35,24 @@ public static class M3Fonts
 	private static readonly Dictionary<int, CachedFont> _defaultHandles = [];
 	private static readonly Dictionary<int, CachedFont> _monoHandles = [];
 
+	private const int MinFontPx = 1;
+	private const int MaxFontPx = 256;
+
+	private static int FontKey(float size)
+	{
+		return float.IsFinite(size) ? Math.Clamp((int)MathF.Round(size), MinFontPx, MaxFontPx) : MinFontPx;
+	}
+
 	public static ImFontPtr GetFont(float size)
 	{
-		var key = Math.Max(1, (int)MathF.Round(size));
+		var key = FontKey(size);
 
 		return Resolve(_handles, GameFontCapacity, key, M3Fork.NewAxisFontHandle); // Fork: Axis, with Noto for Hangul it lacks
 	}
 
 	public static ImFontPtr GetDefaultFont(float scale)
 	{
-		var key = Math.Max(1, (int)MathF.Round(M3.PluginInterface.UiBuilder.FontDefaultSizePx * scale));
+		var key = FontKey(M3.PluginInterface.UiBuilder.FontDefaultSizePx * scale);
 
 		return Resolve(_defaultHandles, DefaultFontCapacity, key, static px => M3.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(
 			e => e.OnPreBuild(tk => AttachExtraGlyphs(tk, tk.AddDalamudDefaultFont(px), px))));
@@ -171,7 +179,7 @@ public static class M3Fonts
 			return UiBuilder.MonoFont;
 		}
 
-		var key = Math.Max(1, (int)MathF.Round(M3.PluginInterface.UiBuilder.FontDefaultSizePx * scale));
+		var key = FontKey(M3.PluginInterface.UiBuilder.FontDefaultSizePx * scale);
 
 		return Resolve(_monoHandles, MonoFontCapacity, key, static px => M3.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(
 			e => e.OnPreBuild(tk =>

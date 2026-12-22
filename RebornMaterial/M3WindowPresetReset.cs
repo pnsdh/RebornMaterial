@@ -19,7 +19,7 @@ public static class M3WindowPresetReset
 
 	public static void Apply(WindowSystem windowSystem)
 	{
-		if (_failed)
+		if (windowSystem == null || _failed)
 		{
 			return;
 		}
