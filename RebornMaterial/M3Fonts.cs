@@ -15,10 +15,13 @@ public readonly record struct M3ExtraGlyphs(M3Script Script, string Text);
 
 public static class M3Fonts
 {
-	private static volatile (int FontNo, ushort[] Ranges)[] _extraGlyphs = [];
+	private sealed record ExtraGlyphSource(int FontNo, ushort[] Ranges);
+
+	private static volatile ExtraGlyphSource? _extraGlyphs;
 	private static string _extraGlyphsKey = string.Empty;
 
-	internal static bool HasExtraGlyphs => _extraGlyphs.Length > 0;
+	internal static bool HasExtraGlyphs => _extraGlyphs != null;
+	private const char BlankGlyph = '\u3000';
 	private const int GameFontCapacity = 12;
 	private const int DefaultFontCapacity = 4;
 	private const int MonoFontCapacity = 4;
@@ -84,33 +87,34 @@ public static class M3Fonts
 			}
 		}
 
-		var keyBuilder = new System.Text.StringBuilder();
-		List<(int FontNo, ushort[] Ranges)> extraGlyphs = [];
+		SortedSet<char> merged = [];
+		var mainFontNo = 0;
+		var mainCount = 0;
 		foreach (var (fontNo, chars) in glyphs)
 		{
-			if (chars.Count == 0)
+			if (chars.Count > mainCount)
 			{
-				continue;
+				mainFontNo = fontNo;
+				mainCount = chars.Count;
 			}
 
-			_ = keyBuilder.Append(fontNo).Append(':');
-			foreach (var c in chars)
-			{
-				_ = keyBuilder.Append(c);
-			}
-
-			_ = keyBuilder.Append('|');
-			extraGlyphs.Add((fontNo, ToRanges(chars)));
+			merged.UnionWith(chars);
 		}
 
-		var key = keyBuilder.ToString();
+		var key = string.Empty;
+		if (merged.Count > 0)
+		{
+			_ = merged.Add(BlankGlyph);
+			key = $"{mainFontNo}:{string.Concat(merged)}";
+		}
+
 		if (key == _extraGlyphsKey)
 		{
 			return;
 		}
 
 		_extraGlyphsKey = key;
-		_extraGlyphs = [.. extraGlyphs];
+		_extraGlyphs = merged.Count > 0 ? new ExtraGlyphSource(mainFontNo, ToRanges(merged)) : null;
 
 		if (M3.IsInitialized)
 		{
@@ -160,16 +164,18 @@ public static class M3Fonts
 
 	internal static void AttachExtraGlyphs(IFontAtlasBuildToolkitPreBuild tk, ImFontPtr font, float px) // Fork: internal, for M3Fork.NewAxisFontHandle
 	{
-		foreach (var (fontNo, ranges) in _extraGlyphs)
+		if (_extraGlyphs is not { } extra)
 		{
-			_ = tk.AddDalamudAssetFont(Dalamud.DalamudAsset.NotoSansCjkRegular, new SafeFontConfig
-			{
-				SizePx = px,
-				FontNo = fontNo,
-				GlyphRanges = ranges,
-				MergeFont = font,
-			});
+			return;
 		}
+
+		_ = tk.AddDalamudAssetFont(Dalamud.DalamudAsset.NotoSansCjkRegular, new SafeFontConfig
+		{
+			SizePx = px,
+			FontNo = extra.FontNo,
+			GlyphRanges = extra.Ranges,
+			MergeFont = font,
+		});
 	}
 
 	public static ImFontPtr GetMonoFont(float scale)
@@ -304,7 +310,7 @@ public static class M3Fonts
 
 	internal static void ResetExtraGlyphs()
 	{
-		_extraGlyphs = [];
+		_extraGlyphs = null;
 		_extraGlyphsKey = string.Empty;
 	}
 

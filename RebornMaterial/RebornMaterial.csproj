@@ -29,8 +29,8 @@
 		<Authors>The CombatReborn Team</Authors>
 		<Description>Material Design 3 components for Dalamud ImGui plugins: a seeded colour scheme, cards, buttons, switches, sliders, navigation, dialogs, snackbars and more. Shared by the Reborn plugins.</Description>
 		<PackageTags>dalamud;ffxiv;imgui;material;ui</PackageTags>
-		<PackageProjectUrl>https://github.com/LTS-FFXIV/RebornMaterial</PackageProjectUrl>
-		<RepositoryUrl>https://github.com/LTS-FFXIV/RebornMaterial</RepositoryUrl>
+		<PackageProjectUrl>https://github.com/FFXIV-CombatReborn/RebornMaterial</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/FFXIV-CombatReborn/RebornMaterial</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
 		<PackageLicenseExpression>LGPL-3.0-or-later</PackageLicenseExpression>
 		<PackageReadmeFile>README.md</PackageReadmeFile>

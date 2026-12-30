@@ -1,6 +1,6 @@
 # pnsdh 포크
 
-[LTS-FFXIV/RebornMaterial](https://github.com/LTS-FFXIV/RebornMaterial)을 한국어 플러그인에서 쓰기 위한 포크입니다. 업스트림을 문제없이 받아오는 것을 우선으로 합니다.
+[FFXIV-CombatReborn/RebornMaterial](https://github.com/FFXIV-CombatReborn/RebornMaterial)을 한국어 플러그인에서 쓰기 위한 포크입니다. 업스트림을 문제없이 받아오는 것을 우선으로 합니다.
 
 - 포크 코드는 `RebornMaterial/M3Fork*.cs`에 둡니다.
 - 원본 파일은 꼭 필요한 줄만 고칩니다. 고친 줄에는 `M3Fork` 호출, `Fork:` 주석, `M3Localization.T` 감싸기 중 하나가 있습니다.
